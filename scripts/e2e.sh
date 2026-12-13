@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# End-to-end checks against a running stack. BASE defaults to the compose web entry point.
+set -euo pipefail
+BASE=${BASE:-http://localhost:8080}
+FLIGHT=${FLIGHT:-LY315}
+RACERS=${RACERS:-20}
+fails=0
+
+check() { if [[ "$2" == "$3" ]]; then echo "PASS $1"; else echo "FAIL $1: want $3, got $2"; fails=$((fails + 1)); fi; }
+new_order() { curl -sf -X POST "$BASE/api/orders" -d "{\"flightId\":\"$FLIGHT\"}" | jq -r .orderId; }
+put_seats() { curl -s -o /dev/null -w '%{http_code}' -X PUT "$BASE/api/orders/$1/seats" -d "{\"seats\":$2}"; }
+pay() { curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/orders/$1/pay" -d "{\"code\":\"$2\"}"; }
+final_status() {
+  for _ in $(seq 60); do
+    s=$(curl -sf "$BASE/api/orders/$1" | jq -r .status)
+    [[ "$s" == CONFIRMED || "$s" == PAYMENT_FAILED || "$s" == EXPIRED ]] && { echo "$s"; return; }
+    sleep 0.5
+  done
+  echo TIMEOUT
+}
+export BASE FLIGHT
+export -f new_order put_seats
+
+read -r seat free < <(curl -sf "$BASE/api/flights/$FLIGHT/seats" | jq -r '[.seats | to_entries[] | select(.value.status == "AVAILABLE") | .key] | .[0:2] | join(" ")')
+wins=$(seq "$RACERS" | xargs -P "$RACERS" -I{} bash -c "put_seats \$(new_order) '[\"$seat\"]'; echo" | grep -c '^200$' || true)
+check "$RACERS orders race for seat $seat, exactly one wins" "$wins" 1
+
+order=$(new_order)
+check "invalid code is rejected before seats" "$(pay "$order" 12345)" 409
+check "unknown seat is rejected" "$(put_seats "$order" '["99Z"]')" 400
+check "taken seat is rejected" "$(put_seats "$order" "[\"$seat\"]")" 409
+check "free seat is held" "$(put_seats "$order" "[\"$free\"]")" 200
+check "non 5-digit code is rejected" "$(pay "$order" 12a45)" 400
+event=$(curl -sN --max-time 2 "$BASE/api/orders/$order/events" | grep -m1 '^event:' || true)
+check "SSE pushes the order state" "$event" "event: update"
+check "valid code is accepted" "$(pay "$order" 12345)" 202
+status=$(final_status "$order")
+check "payment finishes (CONFIRMED, or PAYMENT_FAILED at 0.3% odds)" "$([[ $status == CONFIRMED || $status == PAYMENT_FAILED ]] && echo ok || echo "$status")" ok
+check "a finished order rejects seat changes" "$(put_seats "$order" "[\"$free\"]")" 409
+
+exit "$fails"
