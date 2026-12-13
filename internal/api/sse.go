@@ -21,7 +21,7 @@ type snapshot[T any] struct {
 	final   bool
 }
 
-// streamSSE sends an "update" event whenever the fetched version changes, until the state is final or the client leaves.
+// streamSSE keeps retrying through transient errors (e.g. no worker to answer the query) and sends an "update" event whenever the fetched version changes, until the state is final or the client leaves.
 func streamSSE[T any](w http.ResponseWriter, r *http.Request, fetch func(context.Context) (snapshot[T], error)) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -38,14 +38,15 @@ func streamSSE[T any](w http.ResponseWriter, r *http.Request, fetch func(context
 	lastVersion, lastSent := int64(-1), time.Now()
 	for {
 		snap, err := fetch(r.Context())
-		if err != nil {
+		switch {
+		case err != nil && isTransient(err):
+			slog.Debug("stream fetch failed; retrying", "error", err)
+		case err != nil:
 			_, body := toErrorBody(err)
 			if err := writeEvent(w, flusher, "failure", body); err != nil {
 				slog.Debug("client left before failure event", "error", err)
 			}
 			return
-		}
-		switch {
 		case snap.version != lastVersion:
 			if writeEvent(w, flusher, "update", snap.value) != nil {
 				return
@@ -57,7 +58,7 @@ func streamSSE[T any](w http.ResponseWriter, r *http.Request, fetch func(context
 			}
 			lastSent = time.Now()
 		}
-		if snap.final {
+		if err == nil && snap.final {
 			return
 		}
 		select {

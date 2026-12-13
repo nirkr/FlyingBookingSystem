@@ -44,6 +44,13 @@ func toErrorBody(err error) (int, errorBody) {
 	return http.StatusInternalServerError, errorBody{Error: "internal error"}
 }
 
+// isTransient reports errors worth retrying: neither a booking answer nor a missing workflow.
+func isTransient(err error) bool {
+	_, business := booking.AsBusinessError(err)
+	_, notFound := errors.AsType[*serviceerror.NotFound](err)
+	return !business && !notFound
+}
+
 func writeError(w http.ResponseWriter, err error) {
 	status, body := toErrorBody(err)
 	writeJSON(w, status, body)

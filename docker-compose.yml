@@ -1,0 +1,52 @@
+name: flight-booking
+
+services:
+  temporal:
+    image: temporalio/temporal:1.10.2
+    command: [server, start-dev, --ip, 0.0.0.0, --db-filename, /home/temporal/temporal.db]
+    ports: ["7233:7233", "8233:8233"]
+    volumes: [temporal-data:/home/temporal]
+    healthcheck:
+      test: [CMD, temporal, operator, cluster, health, --address, localhost:7233]
+      interval: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 512M }
+
+  worker:
+    build: { context: ., args: { APP: worker } }
+    environment:
+      TEMPORAL_HOSTPORT: temporal:7233
+      PAYMENT_FAILURE_RATE: ${PAYMENT_FAILURE_RATE:-0.15}
+    depends_on:
+      temporal: { condition: service_healthy }
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+
+  server:
+    build: { context: ., args: { APP: server } }
+    environment:
+      TEMPORAL_HOSTPORT: temporal:7233
+      HOLD_DURATION: ${HOLD_DURATION:-15m}
+      HTTP_ADDR: :8081
+    expose: ["8081"]
+    depends_on:
+      temporal: { condition: service_healthy }
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+
+  web:
+    build: ./web
+    ports: ["8080:8080"]
+    depends_on: [server]
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 64M }
+
+volumes:
+  temporal-data:

@@ -1,0 +1,7 @@
+web
+bin
+docs
+scripts
+.git
+.claude
+temporal.db*

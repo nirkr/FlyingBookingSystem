@@ -1,3 +1,145 @@
 # Flight Booking System (Go + Temporal)
 
-Work in progress. Setup and design docs land with the code.
+Users pick seats on a flight, which holds them for 15 minutes; every seat change restarts the timer. They then pay with a 5-digit code. Validation fails at random 15% of the time and is retried automatically up to 3 times, within 10 seconds in total. The page shows the seat map, the countdown and the order status live.
+
+## Quick start
+
+Requires Docker (Docker Desktop, OrbStack or colima).
+
+```bash
+docker compose up --build
+```
+
+| Open | What |
+|---|---|
+| http://localhost:8080 | The booking app |
+| http://localhost:8233 | Temporal UI: every order's and flight's workflow history |
+
+`make e2e` runs the end-to-end checks against the running stack: a 20-way race for one seat, rejected inputs, live SSE updates and a full payment.
+
+### Without Docker
+
+Requires Go 1.27+, Node 22+ and the Temporal CLI (`brew install go node temporal`).
+
+```bash
+make dev        # Temporal dev server + worker + server + Vite on http://localhost:5173
+make test       # Go unit and workflow tests (time-skipping, no server needed)
+```
+
+### Settings
+
+| Env var | Default | Use |
+|---|---|---|
+| `HOLD_DURATION` | `15m` | Set to `30s` to watch a hold expire |
+| `PAYMENT_FAILURE_RATE` | `0.15` | Set to `1` to see the 3-retry failure path |
+| `PAYMENT_LATENCY` | `1s` | Simulated gateway time for each attempt |
+| `TEMPORAL_HOSTPORT` | `localhost:7233` | Temporal frontend |
+
+Example: `HOLD_DURATION=30s PAYMENT_FAILURE_RATE=1 docker compose up --build`
+
+## Demo script
+
+1. Pick a flight, click **Start booking**, select seats and click **Hold**. The countdown starts.
+2. Change the seats. The countdown restarts at 15:00.
+3. Open a second tab on the same flight. The first tab's seats show as held (yellow), live.
+4. Pay with any 5 digits. The status goes PAYING (timer paused), then CONFIRMED with a confirmation code.
+5. Crash recovery: run `docker compose stop worker`, pay, then `docker compose start worker`. The order carries on from where it stopped.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Browser<br/>React] -- REST + SSE --> W[web<br/>nginx]
+  W -- /api --> S[server<br/>Go net/http]
+  S -- start / query / update --> T[temporal<br/>dev server]
+  K[worker<br/>Go] -- polls tasks --> T
+  K --- O[OrderWorkflow<br/>one per order]
+  K --- F[FlightWorkflow<br/>one per flight]
+  O -- activities send Updates --> F
+```
+
+| Service | Role | Scaling |
+|---|---|---|
+| `web` | Serves the React build; proxies `/api` with buffering off for SSE | Stateless; scale freely or use a CDN |
+| `server` | Turns HTTP into Temporal starts, queries and updates; streams SSE | Stateless; scale on open SSE connections |
+| `worker` | Runs all business logic: both workflows and the activities | Stateless; scale on task-queue backlog (KEDA), not CPU |
+| `temporal` | Stores workflow history, fires timers, holds task queues | Dev server is one instance; in production use Temporal Cloud or a cluster |
+
+Try it: `docker compose up -d --scale worker=3 --scale server=2 && docker compose restart web`.
+
+## Design
+
+### Workflows
+
+| Workflow | ID | Owns |
+|---|---|---|
+| `OrderWorkflow` | `order-<uuid>` | The order: states, hold timer, payment, confirmation or release. This is the one workflow covering the whole order that the spec requires. |
+| `FlightWorkflow` | `flight-<id>` | The flight's seat map, as a long-running entity workflow. Seat inventory lives in Temporal; there is no database. |
+
+Order states: `CREATED → SEATS_HELD → PAYING → CONFIRMED | PAYMENT_FAILED | EXPIRED`
+
+| Interaction | Temporal feature |
+|---|---|
+| Read order or seat map | Query (`GetStatus`, `GetSeatMap`) |
+| Change seats, pay | Update with a validator: bad input is rejected before it reaches history |
+| Hold timer | `AwaitWithTimeout`, restarted on every seat change |
+| Payment budget | Activity `RetryPolicy`: 3 attempts, 3s each, 10s `ScheduleToClose` in total |
+| Order → flight | Activities that send Updates to `FlightWorkflow`, with a stable `UpdateID` so retries are deduplicated |
+| Long-running flight history | `ContinueAsNew`, carrying the seat map over |
+
+### Why two users can't get the same seat
+
+Every seat change is an Update to that flight's single `FlightWorkflow`. Its handlers never block, and Temporal runs one at a time, so checking and claiming a seat happen as one step. In a race the first request wins and the rest get `409 seats already taken`. A seat change is one atomic `ReplaceHold`: if any new seat is taken, the user keeps their previous seats.
+
+This is the spec's "Temporal Entity Workflow" option, and also its "in-memory state with persistence" option. The seat map is an in-memory Go map, and Temporal's event history makes it durable: the history acts as a write-ahead log, `ContinueAsNew` as a snapshot, and a worker crash recovers by replaying the history. A traditional database alternative (Postgres with a conditional `UPDATE … WHERE status='AVAILABLE'` in a transaction) would scale further per flight. It would replace only `FlightWorkflow`.
+
+### Failure handling
+
+| Case | Result |
+|---|---|
+| Hold timer runs out | `EXPIRED`; seats released |
+| 3 payment attempts fail (or 10s pass) | `PAYMENT_FAILED`; seats released |
+| Seats can't be confirmed after the charge | Charge refunded (saga compensation), then `PAYMENT_FAILED` |
+| Order workflow dies without releasing | `FlightWorkflow` frees the hold itself at the deadline + 2 min grace |
+| Pay or seat change after the order ended | `409` or `410` with the reason |
+
+## Assumptions
+
+- Payment retries are made by the system; the user enters the code once.
+- The "10-second timeout" is the total payment budget across all attempts.
+- The hold timer pauses while payment runs, since payment takes at most about 10s.
+- A code that isn't 5 digits is rejected immediately and doesn't use up an attempt.
+- The order's 15-minute timer starts when the order is created, so an order that never picks seats also ends.
+- Flights come from a fixed seed list. There are no user accounts or auth.
+
+## API
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/api/flights` | Flight catalog |
+| GET | `/api/flights/{id}/seats` | Seat map |
+| GET | `/api/flights/{id}/seats/events` | SSE: seat map on every change |
+| POST | `/api/orders` `{"flightId"}` | `201 {"orderId"}` |
+| GET | `/api/orders/{id}` | Order state |
+| GET | `/api/orders/{id}/events` | SSE: order state on every change; closes when the order is final |
+| PUT | `/api/orders/{id}/seats` `{"seats":["12A"]}` | `200`, `409` taken (with `taken` list), `400` unknown seat, `410` expired |
+| POST | `/api/orders/{id}/pay` `{"code":"12345"}` | `202` payment started, `400` bad code, `409` wrong state |
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `cmd/server`, `cmd/worker` | Entry points |
+| `internal/booking` | Shared types, typed errors, pure seat rules |
+| `internal/workflows` | `OrderWorkflow`, `FlightWorkflow` and their tests |
+| `internal/activities` | Payment simulation, flight updates, confirmation |
+| `internal/api` | HTTP handlers, SSE, error mapping |
+| `web` | React + Vite app |
+| `docs/DECISIONS.md` | Every design decision and why |
+| `CLAUDE.md`, `.claude/` | Project rules and helpers for working on the code with Claude Code |
+
+## Production notes
+
+- Temporal Cloud, or a self-hosted cluster on Postgres or Cassandra, instead of the dev server.
+- Use `workflow.GetVersion` when workflow logic changes while orders are running.
+- Seat changes on a single flight are limited to about tens of updates per second. That's plenty for booking, but a flash sale would call for the database variant above.
