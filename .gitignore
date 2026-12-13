@@ -1,0 +1,7 @@
+temporal.db*
+bin/
+.env
+web/node_modules/
+web/dist/
+.DS_Store
+.claude/settings.local.json
