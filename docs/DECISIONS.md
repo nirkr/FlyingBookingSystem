@@ -19,3 +19,5 @@ Each entry: the decision and why. Newest last.
 | 13 | Live updates use SSE. The server sends `expiresAt` and a `version`; React counts down locally. | Data only flows server → client, and `EventSource` reconnects on its own. |
 | 14 | Go standard `net/http` (1.22+ routing). No framework. | 8 routes; SSE needs only `http.Flusher`. |
 | 15 | 4 services: web (nginx), server, worker, temporal (dev server with `--db-filename`). Docker Compose, no k8s. | Matches the spec's diagram; each service scales separately. |
+| 16 | Activities that call the flight retry without an attempt limit. Business errors stay non-retryable. | Giving up on a transient failure could leave the flight applying a seat change the order thinks failed, and the two would no longer agree. |
+| 17 | `ConfirmSeats` succeeds if the order's seats are already booked. | Temporal only dedupes UpdateIDs within one run, so a retry after ContinueAsNew must not fail and trigger a wrong refund. |

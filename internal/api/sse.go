@@ -52,7 +52,8 @@ func streamSSE[T any](w http.ResponseWriter, r *http.Request, fetch func(context
 				return
 			}
 			lastVersion, lastSent = snap.version, time.Now()
-		case time.Since(lastSent) > heartbeat:
+		}
+		if time.Since(lastSent) > heartbeat {
 			if writeComment(w, flusher, "ping") != nil {
 				return
 			}

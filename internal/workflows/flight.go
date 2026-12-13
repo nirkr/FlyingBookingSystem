@@ -53,11 +53,14 @@ func (f *flight) register(ctx workflow.Context) error {
 	}
 	if err := workflow.SetUpdateHandler(ctx, booking.UpdateConfirmSeats, func(ctx workflow.Context, req booking.FlightOrderRequest) error {
 		seats, confirmed := booking.ConfirmOrder(f.state.Seats, req.OrderID)
-		if confirmed == 0 {
-			return booking.NewError(booking.ErrTypeHoldExpired, "order %s holds no seats", req.OrderID)
+		switch {
+		case confirmed > 0:
+			f.set(seats)
+			return nil
+		case booking.HasBooking(f.state.Seats, req.OrderID):
+			return nil // a retry after ContinueAsNew, where UpdateID dedupe no longer applies
 		}
-		f.set(seats)
-		return nil
+		return booking.NewError(booking.ErrTypeHoldExpired, "order %s holds no seats", req.OrderID)
 	}); err != nil {
 		return err
 	}

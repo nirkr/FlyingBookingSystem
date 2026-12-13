@@ -205,10 +205,11 @@ func (o *order) flightOrder() booking.FlightOrderRequest {
 	return booking.FlightOrderRequest{FlightID: o.state.FlightID, OrderID: o.state.OrderID}
 }
 
+// flightCtx retries until the call lands: giving up could leave the flight applying an update the order thinks failed.
 func flightCtx(ctx workflow.Context) workflow.Context {
 	return workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: 10 * time.Second,
-		RetryPolicy:         &temporal.RetryPolicy{InitialInterval: time.Second, MaximumAttempts: 5},
+		RetryPolicy:         &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 30 * time.Second},
 	})
 }
 

@@ -58,6 +58,11 @@ func ConfirmOrder(m SeatMap, orderID string) (SeatMap, int) {
 	return out, countSeats(m, held)
 }
 
+// HasBooking reports whether orderID already has booked seats.
+func HasBooking(m SeatMap, orderID string) bool {
+	return countSeats(m, func(s SeatState) bool { return s.Status == SeatBooked && s.OrderID == orderID }) > 0
+}
+
 // ReleaseExpired frees every hold whose deadline has passed.
 func ReleaseExpired(m SeatMap, now time.Time) SeatMap {
 	return mapSeats(m, func(s SeatState) bool { return isExpired(s, now) }, func(SeatState) SeatState {

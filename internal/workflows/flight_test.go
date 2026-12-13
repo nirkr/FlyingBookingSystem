@@ -58,9 +58,10 @@ func TestFlightWorkflow(t *testing.T) {
 			{2 * time.Second, booking.UpdateReplaceHold, hold("alice", time.Hour, "1B"), ""},
 		}, 3 * time.Second, map[booking.SeatID]booking.SeatStatus{"1A": booking.SeatAvailable, "1B": booking.SeatHeld}},
 
-		{"confirm books, release then leaves booked seats", []step{
+		{"confirm books and repeats, release then leaves booked seats", []step{
 			{time.Second, booking.UpdateReplaceHold, hold("alice", time.Hour, "1A"), ""},
 			{2 * time.Second, booking.UpdateConfirmSeats, forOrder("alice"), ""},
+			{2500 * time.Millisecond, booking.UpdateConfirmSeats, forOrder("alice"), ""},
 			{3 * time.Second, booking.UpdateReleaseSeats, forOrder("alice"), ""},
 			{3 * time.Second, booking.UpdateConfirmSeats, forOrder("bob"), booking.ErrTypeHoldExpired},
 		}, 4 * time.Second, map[booking.SeatID]booking.SeatStatus{"1A": booking.SeatBooked}},
