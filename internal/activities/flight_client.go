@@ -2,12 +2,10 @@ package activities
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
-	"go.temporal.io/sdk/temporal"
 
 	"github.com/nirkr/FlyingBookingSystem/internal/booking"
 )
@@ -45,12 +43,8 @@ func businessError(err error) error {
 	if err == nil {
 		return nil
 	}
-	if taken, ok := booking.TakenSeats(err); ok {
-		return booking.NewSeatsTakenError(taken)
-	}
-	var appErr *temporal.ApplicationError
-	if errors.As(err, &appErr) {
-		return booking.NewError(appErr.Type(), "%s", appErr.Message())
+	if bizErr, ok := booking.AsBusinessError(err); ok {
+		return bizErr
 	}
 	return fmt.Errorf("update flight: %w", err)
 }

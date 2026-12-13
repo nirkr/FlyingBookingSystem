@@ -49,3 +49,15 @@ func TakenSeats(err error) ([]SeatID, bool) {
 	}
 	return taken, true
 }
+
+// AsBusinessError rebuilds a typed booking error found anywhere in err's chain, dropping activity/update wrappers.
+func AsBusinessError(err error) (error, bool) {
+	if taken, ok := TakenSeats(err); ok {
+		return NewSeatsTakenError(taken), true
+	}
+	var appErr *temporal.ApplicationError
+	if !errors.As(err, &appErr) {
+		return nil, false
+	}
+	return NewError(appErr.Type(), "%s", appErr.Message()), true
+}
