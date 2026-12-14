@@ -13,7 +13,10 @@ import (
 	"github.com/nirkr/FlyingBookingSystem/internal/booking"
 )
 
-const testHold = 15 * time.Minute
+const (
+	testHold = 15 * time.Minute
+	testFare = 300
+)
 
 // probe queries the order status at a point in workflow time.
 type probe struct {
@@ -29,6 +32,10 @@ func pay(code string) step {
 	return step{update: booking.UpdatePay, arg: code}
 }
 
+func baggage(id booking.BaggageID) step {
+	return step{update: booking.UpdateOrderBaggage, arg: id}
+}
+
 func (s step) after(at time.Duration) step { s.at = at; return s }
 
 func (s step) rejectedWith(errType string) step { s.wantType = errType; return s }
@@ -41,6 +48,7 @@ func TestOrderWorkflow(t *testing.T) {
 		steps      []step
 		probes     []probe
 		wantStatus booking.OrderStatus
+		wantTotal  int
 		wantEnd    time.Duration
 		wantCalls  map[string]int
 	}{
@@ -48,7 +56,27 @@ func TestOrderWorkflow(t *testing.T) {
 			steps:      []step{seats("1A", "1B").after(time.Second), pay("12345").after(2 * time.Second)},
 			probes:     []probe{{1500 * time.Millisecond, booking.OrderSeatsHeld}},
 			wantStatus: booking.OrderConfirmed,
+			wantTotal:  2 * testFare,
 			wantCalls:  map[string]int{"ValidatePaymentCode": 1, "ChargeUser": 1, "FlightConfirmSeats": 1, "SendConfirmation": 1, "FlightReleaseSeats": 0}},
+
+		{name: "baggage reprices per passenger and keeps the hold timer",
+			steps: []step{
+				baggage("SURFBOARD").after(time.Second).rejectedWith(booking.ErrTypeInvalidRequest),
+				seats("1A", "1B").after(time.Second),
+				baggage(booking.BaggageChecked).after(10 * time.Minute),
+			},
+			wantStatus: booking.OrderExpired,
+			wantTotal:  2 * (testFare + 60),
+			wantEnd:    time.Second + testHold},
+
+		{name: "baggage is locked once payment starts",
+			steps: []step{
+				seats("1A").after(time.Second),
+				pay("12345").after(2 * time.Second),
+				baggage(booking.BaggageCabin).after(2 * time.Second).rejectedWith(booking.ErrTypeInvalidState),
+			},
+			wantStatus: booking.OrderConfirmed,
+			wantTotal:  testFare},
 
 		{name: "untouched hold expires and releases seats",
 			steps:      []step{seats("1A").after(time.Second)},
@@ -102,7 +130,7 @@ func TestOrderWorkflow(t *testing.T) {
 			for _, p := range tt.probes {
 				env.RegisterDelayedCallback(func() { require.Equal(t, p.want, queryOrder(t, env).Status, "at %s", p.at) }, p.at)
 			}
-			env.ExecuteWorkflow(OrderWorkflow, booking.OrderInput{OrderID: "o1", FlightID: testFlight.ID, HoldDuration: testHold})
+			env.ExecuteWorkflow(OrderWorkflow, booking.OrderInput{OrderID: "o1", FlightID: testFlight.ID, Fare: testFare, HoldDuration: testHold})
 
 			require.NoError(t, env.GetWorkflowError())
 			for i, s := range tt.steps {
@@ -112,6 +140,9 @@ func TestOrderWorkflow(t *testing.T) {
 			var final booking.OrderState
 			require.NoError(t, env.GetWorkflowResult(&final))
 			require.Equal(t, tt.wantStatus, final.Status, final.FailureReason)
+			if tt.wantTotal > 0 {
+				require.Equal(t, tt.wantTotal, final.Total)
+			}
 			if tt.wantEnd > 0 {
 				require.WithinDuration(t, testStart.Add(tt.wantEnd), env.Now(), 0)
 			}
@@ -131,7 +162,7 @@ func TestOrderStatusQueryTracksVersion(t *testing.T) {
 		require.Equal(t, []booking.SeatID{"1A"}, state.Seats)
 		require.WithinDuration(t, testStart.Add(time.Second+testHold), state.ExpiresAt, 0)
 	}, 2*time.Second)
-	env.ExecuteWorkflow(OrderWorkflow, booking.OrderInput{OrderID: "o1", FlightID: testFlight.ID, HoldDuration: testHold})
+	env.ExecuteWorkflow(OrderWorkflow, booking.OrderInput{OrderID: "o1", FlightID: testFlight.ID, Fare: testFare, HoldDuration: testHold})
 	require.NoError(t, env.GetWorkflowError())
 }
 

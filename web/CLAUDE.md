@@ -7,3 +7,5 @@ React 19 + Vite + TypeScript. No state library; hooks only.
 - The countdown is computed locally from `expiresAt`; the server never sends "seconds left".
 - Show the server's error message on failure (seats taken, hold expired, invalid code).
 - `npm run dev` proxies `/api` to `localhost:8081`.
+- Flow: `App.tsx` owns the step; each step is one component in `src/components`, built from `ui.tsx` primitives (`Card`, `Field`, `StepFooter`).
+- User actions go through `useAction().run`; one-off loads through `useAsync`. Formatting lives in `src/format.ts`.

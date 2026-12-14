@@ -1,18 +1,39 @@
 import { useState } from "react";
+import { api } from "../api";
+import { money } from "../format";
+import type { OrderState } from "../types";
+import type { Run } from "../useAction";
+import { Card, Field, StepFooter } from "./ui";
 
 interface Props {
+  order: OrderState;
   busy: boolean;
-  onPay: (code: string) => void;
+  run: Run;
+  onBack: () => void;
 }
 
-export function PayForm({ busy, onPay }: Props) {
+const CODE = /^\d{5}$/;
+
+export function PayForm({ order, busy, run, onBack }: Props) {
   const [code, setCode] = useState("");
-  const valid = /^\d{5}$/.test(code);
+  if (order.status === "PAYING") {
+    return (
+      <Card title="Processing payment" subtitle="Your seats stay held while we talk to the bank.">
+        <div className="paying"><span className="spinner" />Authorizing {money(order.total)}… up to 3 attempts within 10 seconds.</div>
+      </Card>
+    );
+  }
+  const pay = () => run(() => api.pay(order.orderId, code));
   return (
-    <form className="pay" onSubmit={(e) => { e.preventDefault(); if (valid) onPay(code); }}>
-      <input inputMode="numeric" maxLength={5} placeholder="5-digit code" value={code}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
-      <button type="submit" disabled={!valid || busy}>Pay</button>
-    </form>
+    <Card title="Payment" subtitle="Enter the 5-digit payment code to confirm your booking.">
+      <form className="pay" onSubmit={(e) => { e.preventDefault(); if (CODE.test(code)) pay(); }}>
+        <Field label="Payment code">
+          <input inputMode="numeric" autoComplete="one-time-code" maxLength={5} placeholder="•••••" value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoFocus />
+        </Field>
+        <p className="muted small">Simulated gateway: about 15% of attempts are declined and retried automatically.</p>
+      </form>
+      <StepFooter onBack={onBack} busy={busy} onNext={pay} nextDisabled={!CODE.test(code)} nextLabel={`Pay ${money(order.total)}`} />
+    </Card>
   );
 }

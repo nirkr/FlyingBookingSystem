@@ -18,7 +18,7 @@ Flight seat booking on Temporal: Go REST server, Go worker, React web app. Spec:
 | `internal/activities` | Payment simulation, calls into FlightWorkflow, confirmation |
 | `internal/api` | HTTP handlers, SSE, Temporal-error → HTTP mapping |
 | `internal/platform` | Config from env, Temporal client dial |
-| `internal/seed` | Static flight catalog |
+| `internal/seed` | Generated flight schedule and search |
 | `cmd/server`, `cmd/worker` | Entry points |
 | `web` | React app (see `web/CLAUDE.md`) |
 

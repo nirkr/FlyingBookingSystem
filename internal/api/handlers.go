@@ -22,39 +22,45 @@ import (
 type Server struct {
 	temporal client.Client
 	hold     time.Duration
+	catalog  seed.Catalog
 }
 
-func NewServer(c client.Client, hold time.Duration) *Server {
-	return &Server{temporal: c, hold: hold}
+func NewServer(c client.Client, hold time.Duration, catalog seed.Catalog) *Server {
+	return &Server{temporal: c, hold: hold, catalog: catalog}
 }
 
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/flights", s.listFlights)
+	mux.HandleFunc("GET /api/airports", static(seed.Airports))
+	mux.HandleFunc("GET /api/baggage", static(booking.BaggageOptions))
+	mux.HandleFunc("GET /api/flights", s.searchFlights)
 	mux.HandleFunc("GET /api/flights/{id}/seats", s.getSeatMap)
 	mux.HandleFunc("GET /api/flights/{id}/seats/events", s.streamSeatMap)
 	mux.HandleFunc("POST /api/orders", s.createOrder)
 	mux.HandleFunc("GET /api/orders/{id}", s.getOrder)
 	mux.HandleFunc("GET /api/orders/{id}/events", s.streamOrder)
 	mux.HandleFunc("PUT /api/orders/{id}/seats", s.updateSeats)
+	mux.HandleFunc("PUT /api/orders/{id}/baggage", s.updateBaggage)
 	mux.HandleFunc("POST /api/orders/{id}/pay", s.pay)
 	return mux
 }
 
-// EnsureFlights starts one FlightWorkflow per catalog flight, reusing any that already run.
-func (s *Server) EnsureFlights(ctx context.Context) error {
-	for _, f := range seed.Flights {
-		opts := client.StartWorkflowOptions{
-			ID:                       booking.FlightWorkflowID(f.ID),
-			TaskQueue:                booking.TaskQueue,
-			WorkflowIDConflictPolicy: enumspb.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING,
-		}
-		state := booking.FlightState{FlightID: f.ID, Seats: booking.NewSeatMap(f)}
-		if _, err := s.temporal.ExecuteWorkflow(ctx, opts, workflows.FlightWorkflow, state); err != nil {
-			return fmt.Errorf("start flight %s: %w", f.ID, err)
-		}
+// ensureFlight starts the flight's workflow on first use; later calls reuse the running one.
+func (s *Server) ensureFlight(ctx context.Context, id string) (booking.Flight, error) {
+	f, ok := s.catalog.Find(id)
+	if !ok {
+		return f, booking.NewError(booking.ErrTypeInvalidRequest, "unknown flight %q", id)
 	}
-	return nil
+	opts := client.StartWorkflowOptions{
+		ID:                       booking.FlightWorkflowID(f.ID),
+		TaskQueue:                booking.TaskQueue,
+		WorkflowIDConflictPolicy: enumspb.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING,
+	}
+	state := booking.FlightState{FlightID: f.ID, Seats: booking.NewSeatMap(f)}
+	if _, err := s.temporal.ExecuteWorkflow(ctx, opts, workflows.FlightWorkflow, state); err != nil {
+		return f, fmt.Errorf("start flight %s: %w", f.ID, err)
+	}
+	return f, nil
 }
 
 type createOrderRequest struct {
@@ -69,20 +75,42 @@ type seatsRequest struct {
 	Seats []booking.SeatID `json:"seats"`
 }
 
+type baggageRequest struct {
+	Baggage booking.BaggageID `json:"baggage"`
+}
+
 type payRequest struct {
 	Code string `json:"code"`
 }
 
-func (s *Server) listFlights(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, seed.Flights)
+const dateLayout = "2006-01-02"
+
+// searchFlights answers ?from=TLV&to=LHR&dateFrom=2027-01-10&dateTo=2027-01-12.
+func (s *Server) searchFlights(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	dateFrom, errFrom := time.Parse(dateLayout, q.Get("dateFrom"))
+	dateTo, errTo := time.Parse(dateLayout, q.Get("dateTo"))
+	if err := errors.Join(errFrom, errTo); err != nil {
+		writeError(w, booking.NewError(booking.ErrTypeInvalidRequest, "dateFrom and dateTo must be YYYY-MM-DD"))
+		return
+	}
+	writeJSON(w, http.StatusOK, s.catalog.Search(seed.Query{Origin: q.Get("from"), Destination: q.Get("to"), DateFrom: dateFrom, DateTo: dateTo}))
 }
 
 func (s *Server) getSeatMap(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.ensureFlight(r.Context(), r.PathValue("id")); err != nil {
+		writeError(w, err)
+		return
+	}
 	state, err := s.seatMap(r.Context(), r.PathValue("id"))
 	respond(w, http.StatusOK, state, err)
 }
 
 func (s *Server) streamSeatMap(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.ensureFlight(r.Context(), r.PathValue("id")); err != nil {
+		writeError(w, err)
+		return
+	}
 	streamSSE(w, r, func(ctx context.Context) (snapshot[booking.FlightState], error) {
 		state, err := s.seatMap(ctx, r.PathValue("id"))
 		return snapshot[booking.FlightState]{value: state, version: state.Version}, err
@@ -95,11 +123,12 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	if _, ok := seed.FindFlight(req.FlightID); !ok {
-		writeError(w, booking.NewError(booking.ErrTypeInvalidRequest, "unknown flight %q", req.FlightID))
+	flight, err := s.ensureFlight(r.Context(), req.FlightID)
+	if err != nil {
+		writeError(w, err)
 		return
 	}
-	in := booking.OrderInput{OrderID: uuid.NewString(), FlightID: req.FlightID, HoldDuration: s.hold}
+	in := booking.OrderInput{OrderID: uuid.NewString(), FlightID: flight.ID, Fare: flight.Price, HoldDuration: s.hold}
 	opts := client.StartWorkflowOptions{ID: booking.OrderWorkflowID(in.OrderID), TaskQueue: booking.TaskQueue}
 	_, err = s.temporal.ExecuteWorkflow(r.Context(), opts, workflows.OrderWorkflow, in)
 	respond(w, http.StatusCreated, createOrderResponse{OrderID: in.OrderID}, err)
@@ -124,6 +153,16 @@ func (s *Server) updateSeats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state, err := s.updateOrder(r.Context(), r.PathValue("id"), booking.UpdateOrderSeats, req.Seats)
+	respond(w, http.StatusOK, state, err)
+}
+
+func (s *Server) updateBaggage(w http.ResponseWriter, r *http.Request) {
+	req, err := decode[baggageRequest](r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	state, err := s.updateOrder(r.Context(), r.PathValue("id"), booking.UpdateOrderBaggage, req.Baggage)
 	respond(w, http.StatusOK, state, err)
 }
 
@@ -180,6 +219,11 @@ func update[T any](ctx context.Context, c client.Client, workflowID, name string
 		return out, err
 	}
 	return out, handle.Get(ctx, &out)
+}
+
+// static serves a fixed value as JSON.
+func static(v any) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, v) }
 }
 
 func decode[T any](r *http.Request) (T, error) {

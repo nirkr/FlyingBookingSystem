@@ -10,8 +10,9 @@ const (
 	QueryOrderStatus = "GetStatus"
 	QuerySeatMap     = "GetSeatMap"
 
-	UpdateOrderSeats = "UpdateSeats"
-	UpdatePay        = "Pay"
+	UpdateOrderSeats   = "UpdateSeats"
+	UpdateOrderBaggage = "UpdateBaggage"
+	UpdatePay          = "Pay"
 
 	UpdateReplaceHold  = "ReplaceHold"
 	UpdateConfirmSeats = "ConfirmSeats"
@@ -48,13 +49,20 @@ func (s OrderStatus) IsFinal() bool {
 	return s == OrderConfirmed || s == OrderPaymentFailed || s == OrderExpired
 }
 
-// Flight is a static catalog entry; seats are Rows × Columns, e.g. "12A".
+type Airport struct {
+	Code string `json:"code"`
+	City string `json:"city"`
+}
+
+// Flight is a static catalog entry; seats are Rows × Columns, e.g. "12A"; Price is the USD fare per seat.
 type Flight struct {
 	ID          string    `json:"id"`
 	Number      string    `json:"number"`
 	Origin      string    `json:"origin"`
 	Destination string    `json:"destination"`
 	DepartsAt   time.Time `json:"departsAt"`
+	ArrivesAt   time.Time `json:"arrivesAt"`
+	Price       int       `json:"price"`
 	Rows        int       `json:"rows"`
 	Columns     []string  `json:"columns"`
 }
@@ -78,6 +86,7 @@ type FlightState struct {
 type OrderInput struct {
 	OrderID      string        `json:"orderId"`
 	FlightID     string        `json:"flightId"`
+	Fare         int           `json:"fare"`
 	HoldDuration time.Duration `json:"holdDuration"`
 }
 
@@ -87,6 +96,9 @@ type OrderState struct {
 	FlightID         string      `json:"flightId"`
 	Status           OrderStatus `json:"status"`
 	Seats            []SeatID    `json:"seats"`
+	Fare             int         `json:"fare"`
+	Baggage          BaggageID   `json:"baggage"`
+	Total            int         `json:"total"`
 	ExpiresAt        time.Time   `json:"expiresAt,omitzero"`
 	FailureReason    string      `json:"failureReason,omitempty"`
 	ConfirmationCode string      `json:"confirmationCode,omitempty"`

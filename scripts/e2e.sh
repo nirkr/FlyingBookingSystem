@@ -2,13 +2,15 @@
 # End-to-end checks against a running stack. BASE defaults to the compose web entry point.
 set -euo pipefail
 BASE=${BASE:-http://localhost:8080}
-FLIGHT=${FLIGHT:-LY315}
+TODAY=$(date -u +%F)
+FLIGHT=${FLIGHT:-$(curl -sf "$BASE/api/flights?from=TLV&to=LHR&dateFrom=$TODAY&dateTo=$TODAY" | jq -r '.[0].id')}
 RACERS=${RACERS:-20}
 fails=0
 
 check() { if [[ "$2" == "$3" ]]; then echo "PASS $1"; else echo "FAIL $1: want $3, got $2"; fails=$((fails + 1)); fi; }
 new_order() { curl -sf -X POST "$BASE/api/orders" -d "{\"flightId\":\"$FLIGHT\"}" | jq -r .orderId; }
 put_seats() { curl -s -o /dev/null -w '%{http_code}' -X PUT "$BASE/api/orders/$1/seats" -d "{\"seats\":$2}"; }
+bag() { curl -s -o /dev/null -w '%{http_code}' -X PUT "$BASE/api/orders/$1/baggage" -d "{\"baggage\":\"$2\"}"; }
 pay() { curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/orders/$1/pay" -d "{\"code\":\"$2\"}"; }
 final_status() {
   for _ in $(seq 60); do
@@ -21,6 +23,9 @@ final_status() {
 export BASE FLIGHT
 export -f new_order put_seats
 
+check "search finds today's TLV→LHR flights" "$(curl -sf "$BASE/api/flights?from=TLV&to=LHR&dateFrom=$TODAY&dateTo=$TODAY" | jq length)" 2
+check "search rejects a bad date" "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/flights?from=TLV&to=LHR&dateFrom=soon&dateTo=$TODAY")" 400
+
 read -r seat free < <(curl -sf "$BASE/api/flights/$FLIGHT/seats" | jq -r '[.seats | to_entries[] | select(.value.status == "AVAILABLE") | .key] | .[0:2] | join(" ")')
 wins=$(seq "$RACERS" | xargs -P "$RACERS" -I{} bash -c "put_seats \$(new_order) '[\"$seat\"]'; echo" | grep -c '^200$' || true)
 check "$RACERS orders race for seat $seat, exactly one wins" "$wins" 1
@@ -30,6 +35,9 @@ check "invalid code is rejected before seats" "$(pay "$order" 12345)" 409
 check "unknown seat is rejected" "$(put_seats "$order" '["99Z"]')" 400
 check "taken seat is rejected" "$(put_seats "$order" "[\"$seat\"]")" 409
 check "free seat is held" "$(put_seats "$order" "[\"$free\"]")" 200
+check "unknown baggage is rejected" "$(bag "$order" SURFBOARD)" 400
+check "checked bag is added" "$(bag "$order" CHECKED)" 200
+check "total is fare plus baggage" "$(curl -sf "$BASE/api/orders/$order" | jq '.total == .fare + 60')" true
 check "non 5-digit code is rejected" "$(pay "$order" 12a45)" 400
 event=$(curl -sN --max-time 2 "$BASE/api/orders/$order/events" | grep -m1 '^event:' || true)
 check "SSE pushes the order state" "$event" "event: update"

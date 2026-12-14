@@ -14,6 +14,7 @@ import (
 
 	"github.com/nirkr/FlyingBookingSystem/internal/api"
 	"github.com/nirkr/FlyingBookingSystem/internal/platform"
+	"github.com/nirkr/FlyingBookingSystem/internal/seed"
 )
 
 func main() {
@@ -39,10 +40,7 @@ func run() error {
 	}
 	defer c.Close()
 
-	srv := api.NewServer(c, cfg.HoldDuration)
-	if err := srv.EnsureFlights(ctx); err != nil {
-		return err
-	}
+	srv := api.NewServer(c, cfg.HoldDuration, seed.NewCatalog(time.Now()))
 	// No WriteTimeout: SSE responses stay open; BaseContext ends them on shutdown.
 	httpServer := &http.Server{
 		Addr:              cfg.HTTPAddr,

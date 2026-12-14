@@ -1,53 +1,44 @@
-import type { OrderState, SeatID } from "../types";
+import { clock, money, plural } from "../format";
+import type { BaggageOption, Flight, OrderState } from "../types";
 import { useCountdown } from "../useCountdown";
-import { PayForm } from "./PayForm";
+import { FlightCard } from "./FlightCard";
 
 interface Props {
+  flight: Flight;
+  passengers: number;
   order: OrderState | null;
-  selected: SeatID[];
-  busy: boolean;
-  onHold: () => void;
-  onPay: (code: string) => void;
-  onRestart: () => void;
+  baggage?: BaggageOption;
+  onStartOver?: () => void;
 }
 
-const sameSeats = (a: SeatID[], b: SeatID[]) => a.length === b.length && a.every((s) => b.includes(s));
+const URGENT_SECONDS = 60;
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-
-export function OrderPanel({ order, selected, busy, onHold, onPay, onRestart }: Props) {
+// Sticky trip summary: itinerary, picks so far, live price and the hold countdown.
+export function OrderPanel({ flight, passengers, order, baggage, onStartOver }: Props) {
   const secondsLeft = useCountdown(order?.expiresAt);
-  if (!order) return <div className="panel muted">Connecting to your order…</div>;
-
-  const editable = order.status === "CREATED" || order.status === "SEATS_HELD";
-  const changed = selected.length > 0 && !sameSeats(selected, order.seats);
+  const held = order?.seats.length ? order.seats : null;
   return (
-    <div className="panel">
-      <div className="panel-head">
-        <span className={`badge ${order.status}`}>{order.status.replace("_", " ")}</span>
-        {editable && secondsLeft !== null && (
-          <span className={secondsLeft < 60 ? "timer urgent" : "timer"} title="Seat hold; any seat change restarts it">
-            ⏱ {clock(secondsLeft)}
-          </span>
-        )}
+    <aside className="summary">
+      {order?.status === "PAYING" && <div className="hold paused">⏸ Hold paused while paying</div>}
+      {held && secondsLeft !== null && (
+        <div className={secondsLeft < URGENT_SECONDS ? "hold urgent" : "hold"} title="Changing seats restarts the hold">
+          <span>Seats held for</span>
+          <strong>{clock(secondsLeft)}</strong>
+        </div>
+      )}
+      <h3>Your trip</h3>
+      <FlightCard flight={flight} />
+      <dl className="facts">
+        <dt>Passengers</dt><dd>{passengers}</dd>
+        <dt>Seats</dt><dd>{held?.join(", ") ?? "Not chosen yet"}</dd>
+        <dt>Baggage</dt><dd>{baggage?.label ?? "Personal item"}</dd>
+      </dl>
+      <div className="total">
+        <span>Total</span>
+        <strong>{money(order?.total || flight.price * passengers)}</strong>
       </div>
-
-      <p>Held seats: <strong>{order.seats.length ? order.seats.join(", ") : "none yet"}</strong></p>
-
-      {editable && (changed || !order.seats.length) && (
-        <button disabled={!changed || busy} onClick={onHold}>
-          {order.seats.length ? `Update to ${selected.length} seat(s)` : `Hold ${selected.length} seat(s)`}
-        </button>
-      )}
-      {order.status === "SEATS_HELD" && !changed && <PayForm busy={busy} onPay={onPay} />}
-      {order.status === "PAYING" && <p className="info">Validating your payment code… the seat timer is paused.</p>}
-      {order.status === "CONFIRMED" && (
-        <p className="success">Booked! Confirmation <strong>{order.confirmationCode}</strong> for seats {order.seats.join(", ")}.</p>
-      )}
-      {(order.status === "PAYMENT_FAILED" || order.status === "EXPIRED") && <p className="failure">{order.failureReason}</p>}
-      {(order.status === "CONFIRMED" || order.status === "PAYMENT_FAILED" || order.status === "EXPIRED") && (
-        <button onClick={onRestart}>Start a new order</button>
-      )}
-    </div>
+      {!order?.total && <p className="muted small">{plural(passengers, "fare")} · baggage extra</p>}
+      {onStartOver && <button className="link" onClick={onStartOver}>Start over</button>}
+    </aside>
   );
 }
