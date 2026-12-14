@@ -22,5 +22,5 @@ Each entry: the decision and why. Newest last.
 | 16 | Activities that call the flight retry without an attempt limit. Business errors stay non-retryable. | Giving up on a transient failure could leave the flight applying a seat change the order thinks failed, and the two would no longer agree. |
 | 17 | `ConfirmSeats` succeeds if the order's seats are already booked. | Temporal only dedupes UpdateIDs within one run, so a retry after ContinueAsNew must not fail and trigger a wrong refund. |
 | 18 | The catalog is a generated 60-day schedule; flight workflows start on first use (`USE_EXISTING`). | Hundreds of flights; starting them all at boot would be wasted work. |
-| 19 | Baggage is its own order Update and doesn't restart the hold. The workflow prices the order (`booking.Quote`). | The spec resets the timer on seat changes only; the server, not the browser, owns the total. |
+| 19 | No baggage step; the order total is fare × held seats, computed in the workflow. | Baggage isn't in the spec; the server, not the browser, owns the total. |
 | 20 | The UI is a step wizard; the server keeps the order state, and the browser keeps only the search and the current step. | Refreshing loses the step but not the booking; every step reads the live order over SSE. |

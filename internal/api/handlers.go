@@ -32,7 +32,6 @@ func NewServer(c client.Client, hold time.Duration, catalog seed.Catalog) *Serve
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/airports", static(seed.Airports))
-	mux.HandleFunc("GET /api/baggage", static(booking.BaggageOptions))
 	mux.HandleFunc("GET /api/flights", s.searchFlights)
 	mux.HandleFunc("GET /api/flights/{id}/seats", s.getSeatMap)
 	mux.HandleFunc("GET /api/flights/{id}/seats/events", s.streamSeatMap)
@@ -40,7 +39,6 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/orders/{id}", s.getOrder)
 	mux.HandleFunc("GET /api/orders/{id}/events", s.streamOrder)
 	mux.HandleFunc("PUT /api/orders/{id}/seats", s.updateSeats)
-	mux.HandleFunc("PUT /api/orders/{id}/baggage", s.updateBaggage)
 	mux.HandleFunc("POST /api/orders/{id}/pay", s.pay)
 	return mux
 }
@@ -73,10 +71,6 @@ type createOrderResponse struct {
 
 type seatsRequest struct {
 	Seats []booking.SeatID `json:"seats"`
-}
-
-type baggageRequest struct {
-	Baggage booking.BaggageID `json:"baggage"`
 }
 
 type payRequest struct {
@@ -153,16 +147,6 @@ func (s *Server) updateSeats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state, err := s.updateOrder(r.Context(), r.PathValue("id"), booking.UpdateOrderSeats, req.Seats)
-	respond(w, http.StatusOK, state, err)
-}
-
-func (s *Server) updateBaggage(w http.ResponseWriter, r *http.Request) {
-	req, err := decode[baggageRequest](r)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	state, err := s.updateOrder(r.Context(), r.PathValue("id"), booking.UpdateOrderBaggage, req.Baggage)
 	respond(w, http.StatusOK, state, err)
 }
 

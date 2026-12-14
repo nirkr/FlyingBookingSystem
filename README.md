@@ -39,11 +39,11 @@ Example: `HOLD_DURATION=30s PAYMENT_FAILURE_RATE=1 docker compose up --build`
 
 ## Demo script
 
-The UI is a 6-step flow: **Search → Flights → Seats → Baggage → Review → Payment**.
+The UI is a 6-step flow: **Search → Flights → Seats → Review → Payment**.
 
 1. Search a route and a departure date range with a passenger count. Sort the results by cheapest, fastest or earliest, then select a flight.
 2. Pick one seat per passenger and continue. The seats are held and the countdown starts in the trip summary.
-3. Go back to Seats from the stepper and change them. The countdown restarts at 15:00. Changing baggage does not restart it.
+3. Go back to Seats from the stepper and change them. The countdown restarts at 15:00.
 4. Open a second tab on the same flight. The first tab's seats show as taken, live.
 5. Pay with any 5 digits. The hold pauses while paying, then the confirmation code shows.
 6. Crash recovery: run `docker compose stop worker`, pay, then `docker compose start worker`. The order carries on from where it stopped.
@@ -114,7 +114,7 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 - A code that isn't 5 digits is rejected immediately and doesn't use up an attempt.
 - The order's 15-minute timer starts when the order is created, so an order that never picks seats also ends.
 - Flights come from a generated schedule: 12 daily routes for the next 60 days, times in UTC. There are no user accounts or auth.
-- Search is one-way over a departure date range. One baggage allowance applies to every passenger on the order.
+- Search is one-way over a departure date range. The total is the flight fare per held seat.
 - A flight's workflow starts the first time someone opens its seats or orders on it.
 
 ## API
@@ -122,7 +122,6 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 | Method | Path | Result |
 |---|---|---|
 | GET | `/api/airports` | Airports |
-| GET | `/api/baggage` | Baggage options and prices |
 | GET | `/api/flights?from=TLV&to=LHR&dateFrom=2027-01-10&dateTo=2027-01-12` | Matching flights, `400` on a bad date |
 | GET | `/api/flights/{id}/seats` | Seat map |
 | GET | `/api/flights/{id}/seats/events` | SSE: seat map on every change |
@@ -130,7 +129,6 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 | GET | `/api/orders/{id}` | Order state |
 | GET | `/api/orders/{id}/events` | SSE: order state on every change; closes when the order is final |
 | PUT | `/api/orders/{id}/seats` `{"seats":["12A"]}` | `200`, `409` taken (with `taken` list), `400` unknown seat, `410` expired |
-| PUT | `/api/orders/{id}/baggage` `{"baggage":"CHECKED"}` | `200` repriced order, `400` unknown option, `409`/`410` order closed |
 | POST | `/api/orders/{id}/pay` `{"code":"12345"}` | `202` payment started, `400` bad code, `409` wrong state |
 
 ## Repository layout

@@ -10,9 +10,8 @@ const (
 	QueryOrderStatus = "GetStatus"
 	QuerySeatMap     = "GetSeatMap"
 
-	UpdateOrderSeats   = "UpdateSeats"
-	UpdateOrderBaggage = "UpdateBaggage"
-	UpdatePay          = "Pay"
+	UpdateOrderSeats = "UpdateSeats"
+	UpdatePay        = "Pay"
 
 	UpdateReplaceHold  = "ReplaceHold"
 	UpdateConfirmSeats = "ConfirmSeats"
@@ -97,7 +96,6 @@ type OrderState struct {
 	Status           OrderStatus `json:"status"`
 	Seats            []SeatID    `json:"seats"`
 	Fare             int         `json:"fare"`
-	Baggage          BaggageID   `json:"baggage"`
 	Total            int         `json:"total"`
 	ExpiresAt        time.Time   `json:"expiresAt,omitzero"`
 	FailureReason    string      `json:"failureReason,omitempty"`

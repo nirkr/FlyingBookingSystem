@@ -10,7 +10,6 @@ fails=0
 check() { if [[ "$2" == "$3" ]]; then echo "PASS $1"; else echo "FAIL $1: want $3, got $2"; fails=$((fails + 1)); fi; }
 new_order() { curl -sf -X POST "$BASE/api/orders" -d "{\"flightId\":\"$FLIGHT\"}" | jq -r .orderId; }
 put_seats() { curl -s -o /dev/null -w '%{http_code}' -X PUT "$BASE/api/orders/$1/seats" -d "{\"seats\":$2}"; }
-bag() { curl -s -o /dev/null -w '%{http_code}' -X PUT "$BASE/api/orders/$1/baggage" -d "{\"baggage\":\"$2\"}"; }
 pay() { curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/orders/$1/pay" -d "{\"code\":\"$2\"}"; }
 final_status() {
   for _ in $(seq 60); do
@@ -35,9 +34,7 @@ check "invalid code is rejected before seats" "$(pay "$order" 12345)" 409
 check "unknown seat is rejected" "$(put_seats "$order" '["99Z"]')" 400
 check "taken seat is rejected" "$(put_seats "$order" "[\"$seat\"]")" 409
 check "free seat is held" "$(put_seats "$order" "[\"$free\"]")" 200
-check "unknown baggage is rejected" "$(bag "$order" SURFBOARD)" 400
-check "checked bag is added" "$(bag "$order" CHECKED)" 200
-check "total is fare plus baggage" "$(curl -sf "$BASE/api/orders/$order" | jq '.total == .fare + 60')" true
+check "total is the fare per held seat" "$(curl -sf "$BASE/api/orders/$order" | jq '.total == .fare')" true
 check "non 5-digit code is rejected" "$(pay "$order" 12a45)" 400
 event=$(curl -sN --max-time 2 "$BASE/api/orders/$order/events" | grep -m1 '^event:' || true)
 check "SSE pushes the order state" "$event" "event: update"

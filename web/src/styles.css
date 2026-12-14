@@ -113,14 +113,6 @@ input:focus, select:focus { outline: 2px solid var(--brand); outline-offset: -1p
 .seat.taken { background: #d6dce4; border-color: #d6dce4; }
 .seat:disabled { opacity: 1; }
 
-/* Baggage options */
-.options { display: flex; flex-direction: column; gap: 10px; }
-.option { display: flex; align-items: center; gap: 14px; border: 1.5px solid var(--line); border-radius: var(--radius); padding: 16px; cursor: pointer; }
-.option.active { border-color: var(--brand); background: var(--brand-soft); }
-.option input { width: auto; accent-color: var(--brand); }
-.option-body { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
-.option .price { font-size: 16px; }
-
 /* Review, summary, payment */
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
 .facts dt { color: var(--muted); }

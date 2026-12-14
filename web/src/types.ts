@@ -1,8 +1,7 @@
-// Mirrors internal/booking/types.go and pricing.go.
+// Mirrors internal/booking/types.go.
 export type SeatID = string;
 export type SeatStatus = "AVAILABLE" | "HELD" | "BOOKED";
 export type OrderStatus = "CREATED" | "SEATS_HELD" | "PAYING" | "CONFIRMED" | "PAYMENT_FAILED" | "EXPIRED";
-export type BaggageID = "PERSONAL" | "CABIN" | "CHECKED";
 
 export interface Airport {
   code: string;
@@ -19,13 +18,6 @@ export interface Flight {
   price: number;
   rows: number;
   columns: string[];
-}
-
-export interface BaggageOption {
-  id: BaggageID;
-  label: string;
-  detail: string;
-  price: number;
 }
 
 export interface SeatState {
@@ -45,7 +37,6 @@ export interface OrderState {
   status: OrderStatus;
   seats: SeatID[];
   fare: number;
-  baggage: BaggageID;
   total: number;
   expiresAt?: string;
   failureReason?: string;

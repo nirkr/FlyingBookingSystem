@@ -45,7 +45,6 @@ func OrderWorkflow(ctx workflow.Context, in booking.OrderInput) (booking.OrderSt
 			Status:    booking.OrderCreated,
 			Seats:     []booking.SeatID{},
 			Fare:      in.Fare,
-			Baggage:   booking.BaggagePersonal,
 			ExpiresAt: workflow.Now(ctx).Add(in.HoldDuration),
 		},
 	}
@@ -73,10 +72,6 @@ func (o *order) register(ctx workflow.Context) error {
 	}
 	if err := workflow.SetUpdateHandlerWithOptions(ctx, booking.UpdateOrderSeats, o.updateSeats,
 		workflow.UpdateHandlerOptions{Validator: o.validateSeatChange}); err != nil {
-		return err
-	}
-	if err := workflow.SetUpdateHandlerWithOptions(ctx, booking.UpdateOrderBaggage, o.updateBaggage,
-		workflow.UpdateHandlerOptions{Validator: o.validateBaggage}); err != nil {
 		return err
 	}
 	return workflow.SetUpdateHandlerWithOptions(ctx, booking.UpdatePay, o.startPayment,
@@ -127,19 +122,6 @@ func (o *order) updateSeats(ctx workflow.Context, seats []booking.SeatID) (booki
 	o.change(func(s *booking.OrderState) {
 		s.Seats, s.ExpiresAt, s.Status = seats, expiresAt, booking.OrderSeatsHeld
 	})
-	return o.state, nil
-}
-
-func (o *order) validateBaggage(ctx workflow.Context, id booking.BaggageID) error {
-	if _, ok := booking.FindBaggage(id); !ok {
-		return booking.NewError(booking.ErrTypeInvalidRequest, "unknown baggage option %q", id)
-	}
-	return o.validateOpen(ctx)
-}
-
-// updateBaggage sets the per-passenger allowance; unlike seats it leaves the hold timer alone.
-func (o *order) updateBaggage(_ workflow.Context, id booking.BaggageID) (booking.OrderState, error) {
-	o.change(func(s *booking.OrderState) { s.Baggage = id })
 	return o.state, nil
 }
 
@@ -218,8 +200,7 @@ func (o *order) fail(ctx workflow.Context, status booking.OrderStatus, reason st
 // change applies a mutation, reprices the order and bumps the version.
 func (o *order) change(apply func(*booking.OrderState)) {
 	apply(&o.state)
-	bag, _ := booking.FindBaggage(o.state.Baggage)
-	o.state.Total = booking.Quote(o.state.Fare, len(o.state.Seats), bag)
+	o.state.Total = o.state.Fare * len(o.state.Seats)
 	o.state.Version++
 }
 

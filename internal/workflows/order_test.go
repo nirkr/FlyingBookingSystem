@@ -32,10 +32,6 @@ func pay(code string) step {
 	return step{update: booking.UpdatePay, arg: code}
 }
 
-func baggage(id booking.BaggageID) step {
-	return step{update: booking.UpdateOrderBaggage, arg: id}
-}
-
 func (s step) after(at time.Duration) step { s.at = at; return s }
 
 func (s step) rejectedWith(errType string) step { s.wantType = errType; return s }
@@ -59,23 +55,9 @@ func TestOrderWorkflow(t *testing.T) {
 			wantTotal:  2 * testFare,
 			wantCalls:  map[string]int{"ValidatePaymentCode": 1, "ChargeUser": 1, "FlightConfirmSeats": 1, "SendConfirmation": 1, "FlightReleaseSeats": 0}},
 
-		{name: "baggage reprices per passenger and keeps the hold timer",
-			steps: []step{
-				baggage("SURFBOARD").after(time.Second).rejectedWith(booking.ErrTypeInvalidRequest),
-				seats("1A", "1B").after(time.Second),
-				baggage(booking.BaggageChecked).after(10 * time.Minute),
-			},
+		{name: "total follows the held seats",
+			steps:      []step{seats("1A", "1B", "2A").after(time.Second), seats("2B").after(2 * time.Second)},
 			wantStatus: booking.OrderExpired,
-			wantTotal:  2 * (testFare + 60),
-			wantEnd:    time.Second + testHold},
-
-		{name: "baggage is locked once payment starts",
-			steps: []step{
-				seats("1A").after(time.Second),
-				pay("12345").after(2 * time.Second),
-				baggage(booking.BaggageCabin).after(2 * time.Second).rejectedWith(booking.ErrTypeInvalidState),
-			},
-			wantStatus: booking.OrderConfirmed,
 			wantTotal:  testFare},
 
 		{name: "untouched hold expires and releases seats",
