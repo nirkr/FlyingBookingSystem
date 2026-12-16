@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { day, duration, minutesBetween, time } from "../format";
+import { day, duration, flightMinutes, time } from "../format";
 import type { Flight } from "../types";
 
 // One flight's itinerary; children render on the right (price, select button).
@@ -15,7 +15,7 @@ export function FlightCard({ flight, children }: { flight: Flight; children?: Re
             <span>{flight.origin}</span>
           </div>
           <div className="path">
-            <span>{duration(minutesBetween(flight.departsAt, flight.arrivesAt))}</span>
+            <span>{duration(flightMinutes(flight))}</span>
             <i />
             <span>Direct</span>
           </div>

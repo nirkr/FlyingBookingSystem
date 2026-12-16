@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { addDays, isoDate } from "../format";
+import { addDays, today } from "../format";
 import type { Airport, SearchQuery } from "../types";
 import { Field } from "./ui";
 
@@ -15,7 +15,7 @@ const MAX_PASSENGERS = 6;
 export function SearchForm({ airports, initial, onSearch }: Props) {
   const [q, setQ] = useState(initial);
   const set = (patch: Partial<SearchQuery>) => setQ((cur) => ({ ...cur, ...patch }));
-  const today = isoDate(new Date());
+  const minDate = today();
   const valid = q.from !== q.to && q.dateFrom <= q.dateTo;
   const stale = JSON.stringify(q) !== JSON.stringify(initial);
 
@@ -33,11 +33,11 @@ export function SearchForm({ airports, initial, onSearch }: Props) {
         <Field label="To">{airportSelect(q.to, (to) => set({ to }))}</Field>
       </div>
       <Field label="Departure from">
-        <input type="date" value={q.dateFrom} min={today} max={addDays(today, SCHEDULE_DAYS - 1)}
+        <input type="date" value={q.dateFrom} min={minDate} max={addDays(minDate, SCHEDULE_DAYS - 1)}
           onChange={(e) => set({ dateFrom: e.target.value, dateTo: e.target.value > q.dateTo ? e.target.value : q.dateTo })} />
       </Field>
       <Field label="Departure until">
-        <input type="date" value={q.dateTo} min={q.dateFrom} max={addDays(today, SCHEDULE_DAYS - 1)}
+        <input type="date" value={q.dateTo} min={q.dateFrom} max={addDays(minDate, SCHEDULE_DAYS - 1)}
           onChange={(e) => set({ dateTo: e.target.value })} />
       </Field>
       <Field label="Passengers">

@@ -1,4 +1,4 @@
-import { api, http } from "../api";
+import { api, http, orderPaths, parseEvent } from "../api";
 import { isFinal, type ApiError, type OrderState, type SeatID, type SeatStatus } from "../types";
 
 export interface LogLine {
@@ -44,16 +44,16 @@ export class Probe {
   }
 
   async newOrder(holdSeconds?: number) {
-    const { body } = await this.call<{ orderId: string }>("POST", "/api/orders", { flightId: this.flightId, holdSeconds });
+    const { body } = await this.call<{ orderId: string }>("POST", orderPaths.create, { flightId: this.flightId, holdSeconds });
     this.note(`order ${body.orderId}`, temporalLink(body.orderId));
     return body.orderId;
   }
 
-  hold = (orderId: string, seats: SeatID[]) => this.call<OrderState>("PUT", `/api/orders/${orderId}/seats`, { seats });
+  hold = (orderId: string, seats: SeatID[]) => this.call<OrderState>("PUT", orderPaths.seats(orderId), { seats });
 
-  pay = (orderId: string, code: string) => this.call<OrderState>("POST", `/api/orders/${orderId}/pay`, { code });
+  pay = (orderId: string, code: string) => this.call<OrderState>("POST", orderPaths.pay(orderId), { code });
 
-  order = (orderId: string) => api.order(orderId);
+  order = api.order;
 
   async seat(id: SeatID): Promise<SeatStatus | undefined> {
     return (await api.seatMap(this.flightId)).seats[id]?.status;
@@ -62,7 +62,7 @@ export class Probe {
   // freeSeats picks random available seats so repeated runs don't collide.
   async freeSeats(n: number): Promise<SeatID[]> {
     const { seats } = await api.seatMap(this.flightId);
-    const free = Object.keys(seats).filter((id) => seats[id].status === "AVAILABLE");
+    const free = Object.entries(seats).filter(([, s]) => s.status === "AVAILABLE").map(([id]) => id);
     return free.sort(() => Math.random() - 0.5).slice(0, n);
   }
 
@@ -72,7 +72,7 @@ export class Probe {
       const source = new EventSource(api.orderEventsUrl(orderId));
       const timer = setTimeout(() => { source.close(); reject(new Error(`order not final after ${timeoutS} s`)); }, timeoutS * 1000);
       source.addEventListener("update", (e) => {
-        const state = JSON.parse((e as MessageEvent).data) as OrderState;
+        const state = parseEvent<OrderState>(e);
         if (!isFinal(state.status)) return;
         source.close();
         clearTimeout(timer);

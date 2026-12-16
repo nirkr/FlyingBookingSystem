@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { api, errorMessage } from "../api";
-import { addDays, day, isoDate } from "../format";
+import { addDays, day, today } from "../format";
 import type { Flight } from "../types";
 import { useAsync } from "../useAsync";
 import { Probe, type LogLine } from "./probe";
@@ -12,11 +12,9 @@ interface Result {
   lines: LogLine[];
 }
 
-const today = isoDate(new Date());
-
 // pickFlight takes a random TLV→LHR flight in the next month, so runs don't fill one seat map.
 async function pickFlight(): Promise<Flight> {
-  const flights = await api.search({ from: "TLV", to: "LHR", dateFrom: addDays(today, 1), dateTo: addDays(today, 30), passengers: 1 });
+  const flights = await api.search({ from: "TLV", to: "LHR", dateFrom: addDays(today(), 1), dateTo: addDays(today(), 30), passengers: 1 });
   return flights[Math.floor(Math.random() * flights.length)];
 }
 
@@ -59,11 +57,12 @@ export function Lab() {
       <div className="lab-grid">
         {scenarios.map((s) => {
           const r = results[s.id];
+          const status = r?.status ?? "idle";
           return (
-            <section key={s.id} className={`card lab-card ${r?.status ?? "idle"}`}>
+            <section key={s.id} className={`card lab-card ${status}`}>
               <div className="lab-title">
                 <h3>{s.title}</h3>
-                <span className={`badge ${r?.status ?? "idle"}`}>{r?.status ?? "ready"}</span>
+                <span className={`badge ${status}`}>{r?.status ?? "ready"}</span>
               </div>
               <p className="muted small">{s.proves}</p>
               <button disabled={running} onClick={() => run(s, f.id)}>Run</button>

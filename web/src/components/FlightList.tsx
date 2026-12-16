@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
-import { day, duration, minutesBetween, money, plural } from "../format";
+import { day, duration, flightMinutes, money, plural } from "../format";
 import type { Airport, Flight, SearchQuery } from "../types";
 import { useAsync } from "../useAsync";
 import { FlightCard } from "./FlightCard";
@@ -10,8 +10,6 @@ interface Props {
   airports: Airport[];
   onSelect: (flight: Flight) => void;
 }
-
-const flightMinutes = (f: Flight) => minutesBetween(f.departsAt, f.arrivesAt);
 
 const SORTS = {
   cheapest: { label: "Cheapest", by: (f: Flight) => f.price, show: (f: Flight) => money(f.price) },

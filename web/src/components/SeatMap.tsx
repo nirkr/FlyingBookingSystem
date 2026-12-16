@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { Flight, FlightState, SeatID } from "../types";
+import type { Flight, FlightState, SeatID, SeatStatus } from "../types";
 
 interface Props {
   flight: Flight;
@@ -34,13 +34,13 @@ function SeatIcon({ cls, col }: { cls: SeatClass; col: string }) {
 }
 
 // isPickable: free, or already held by this order.
-export function isPickable(seats: FlightState | null, id: SeatID, orderId: string | null) {
+export function isPickable(seats: FlightState | null, id: SeatID, orderId: string | null): boolean {
   const state = seats?.seats[id];
   return !state || state.status === "AVAILABLE" || (state.status === "HELD" && state.orderId === orderId);
 }
 
 // seatPosition names a seat by its column: window at the edges, aisle next to the aisle.
-export function seatPosition(flight: Flight, id: SeatID) {
+export function seatPosition(flight: Flight, id: SeatID): "Window" | "Aisle" | "Middle" {
   const col = id.replace(/^\d+/, "");
   const i = flight.columns.indexOf(col);
   if (i === 0 || i === flight.columns.length - 1) return "Window";
@@ -79,7 +79,7 @@ export function SeatMap({ flight, seats, orderId, selected, editable, onToggle }
   const rows = Array.from({ length: flight.rows }, (_, i) => i + 1);
   const changed = useChangedSeats(seats);
   const { wing, exit } = landmarks(flight.rows);
-  const count = (status: string) => seats ? Object.values(seats.seats).filter((s) => s.status === status).length : null;
+  const count = (status: SeatStatus) => seats ? Object.values(seats.seats).filter((s) => s.status === status).length : null;
   const counts: Partial<Record<SeatClass, number | null>> = { available: count("AVAILABLE"), held: count("HELD"), booked: count("BOOKED") };
 
   return (
@@ -117,10 +117,11 @@ export function SeatMap({ flight, seats, orderId, selected, editable, onToggle }
             {flight.columns.map((col) => {
               const id = `${row}${col}`;
               const cls = seatClass(seats, id, orderId, selected);
+              const flash = changed.has(id);
               const label = `${id} · ${seatPosition(flight, id)} · ${LEGEND[cls].label}: ${LEGEND[cls].hint}`;
               return (
-                <button key={changed.has(id) ? `${id}@${seats?.version}` : id} title={label} aria-label={label}
-                  className={`seat ${cls}${col === AISLE_AFTER ? " aisle" : ""}${changed.has(id) ? " flash" : ""}`}
+                <button key={flash ? `${id}@${seats?.version}` : id} title={label} aria-label={label}
+                  className={`seat ${cls}${col === AISLE_AFTER ? " aisle" : ""}${flash ? " flash" : ""}`}
                   disabled={!editable || TAKEN.includes(cls)} onClick={() => onToggle(id)}>
                   <SeatIcon cls={cls} col={col} />
                 </button>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { parseEvent } from "./api";
 import type { ApiError } from "./types";
 
 // Subscribes to an SSE endpoint; closes on a server failure event or once isDone says the stream is finished.
@@ -12,12 +13,12 @@ export function useEventStream<T>(url: string | null, isDone: (value: T) => bool
     if (!url) return;
     const source = new EventSource(url);
     source.addEventListener("update", (e) => {
-      const value = JSON.parse((e as MessageEvent).data) as T;
+      const value = parseEvent<T>(e);
       setData(value);
       if (isDone(value)) source.close();
     });
     source.addEventListener("failure", (e) => {
-      setError((JSON.parse((e as MessageEvent).data) as ApiError).error);
+      setError(parseEvent<ApiError>(e).error);
       source.close();
     });
     return () => source.close();

@@ -7,7 +7,7 @@ export const STEPS = [
 
 export type Step = (typeof STEPS)[number]["id"];
 
-export const stepIndex = (step: Step) => STEPS.findIndex((s) => s.id === step);
+const stepIndex = (step: Step) => STEPS.findIndex((s) => s.id === step);
 
 interface Props {
   current: Step;

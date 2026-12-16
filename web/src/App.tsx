@@ -8,7 +8,7 @@ import { ReviewStep } from "./components/ReviewStep";
 import { SearchForm } from "./components/SearchForm";
 import { SeatStep } from "./components/SeatStep";
 import { Stepper, type Step } from "./components/Stepper";
-import { addDays, isoDate } from "./format";
+import { addDays, today } from "./format";
 import { Lab } from "./lab/Lab";
 import { isEditable, isFinal, type Flight, type OrderState, type SearchQuery } from "./types";
 import { useAction } from "./useAction";
@@ -16,7 +16,7 @@ import { useAsync } from "./useAsync";
 import { useEventStream } from "./useEventStream";
 import { useHash } from "./useHash";
 
-const tomorrow = addDays(isoDate(new Date()), 1);
+const tomorrow = addDays(today(), 1);
 const initialQuery: SearchQuery = { from: "TLV", to: "LHR", dateFrom: tomorrow, dateTo: addDays(tomorrow, 3), passengers: 1 };
 
 export function App() {
@@ -26,6 +26,7 @@ export function App() {
   const [orderId, setOrderId] = useState<string | null>(null);
   const { busy, error, run, clearError } = useAction();
   const airports = useAsync(api.airports, "airports");
+  const airportList = airports.data ?? [];
   const lab = useHash() === "#lab";
   const orderStream = useEventStream<OrderState>(orderId ? api.orderEventsUrl(orderId) : null, (o) => isFinal(o.status));
 
@@ -43,8 +44,8 @@ export function App() {
     if (current === "search" || !flight) {
       return (
         <>
-          <SearchForm airports={airports.data ?? []} initial={query} onSearch={setQuery} />
-          <FlightList query={query} airports={airports.data ?? []} onSelect={selectFlight} />
+          <SearchForm airports={airportList} initial={query} onSearch={setQuery} />
+          <FlightList query={query} airports={airportList} onSelect={selectFlight} />
         </>
       );
     }

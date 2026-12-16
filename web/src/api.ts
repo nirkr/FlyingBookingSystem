@@ -22,17 +22,26 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return res.body as T;
 }
 
+// Order endpoints, shared with the Lab's raw http() calls.
+export const orderPaths = {
+  create: "/api/orders",
+  seats: (orderId: string) => `/api/orders/${orderId}/seats`,
+  pay: (orderId: string) => `/api/orders/${orderId}/pay`,
+};
+
 export const api = {
   airports: () => request<Airport[]>("GET", "/api/airports"),
   search: ({ from, to, dateFrom, dateTo }: SearchQuery) =>
     request<Flight[]>("GET", `/api/flights?${new URLSearchParams({ from, to, dateFrom, dateTo })}`),
   seatMap: (flightId: string) => request<FlightState>("GET", `/api/flights/${flightId}/seats`),
   order: (orderId: string) => request<OrderState>("GET", `/api/orders/${orderId}`),
-  createOrder: (flightId: string) => request<{ orderId: string }>("POST", "/api/orders", { flightId }),
-  holdSeats: (orderId: string, seats: SeatID[]) => request<OrderState>("PUT", `/api/orders/${orderId}/seats`, { seats }),
-  pay: (orderId: string, code: string) => request<OrderState>("POST", `/api/orders/${orderId}/pay`, { code }),
+  createOrder: (flightId: string) => request<{ orderId: string }>("POST", orderPaths.create, { flightId }),
+  holdSeats: (orderId: string, seats: SeatID[]) => request<OrderState>("PUT", orderPaths.seats(orderId), { seats }),
+  pay: (orderId: string, code: string) => request<OrderState>("POST", orderPaths.pay(orderId), { code }),
   seatEventsUrl: (flightId: string) => `/api/flights/${flightId}/seats/events`,
   orderEventsUrl: (orderId: string) => `/api/orders/${orderId}/events`,
 };
+
+export const parseEvent = <T>(e: Event) => JSON.parse((e as MessageEvent).data) as T;
 
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
