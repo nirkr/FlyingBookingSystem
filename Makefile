@@ -1,4 +1,4 @@
-.PHONY: test vet temporal worker server web dev up down e2e
+.PHONY: test vet temporal worker server web dev up down e2e e2e-ui demo
 
 test:
 	go test ./...
@@ -36,3 +36,11 @@ down:
 
 e2e:
 	scripts/e2e.sh
+
+# Live browser tests (Playwright, installed Chrome); plan in e2e/PLAN.md.
+e2e-ui:
+	cd e2e && npm install --silent && npx playwright test
+
+# Headed, slowed-down run with two side-by-side windows for the race cases.
+demo:
+	cd e2e && npm install --silent && DEMO=1 npx playwright test

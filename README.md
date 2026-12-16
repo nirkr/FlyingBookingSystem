@@ -54,6 +54,10 @@ Open http://localhost:8080/#lab (or **Lab** in the top bar). Each card runs one 
 
 Sandbox payment codes, like a payment provider's test cards: `00000` declines every attempt, `99999` never answers (each attempt times out).
 
+### Live browser tests
+
+`make e2e-ui` runs Playwright against the running stack in headless Chrome; `make demo` runs the same cases in visible windows, slowed down, with two travellers side by side for the seat race and an on-page banner naming each step. The cases and expected results are in [e2e/PLAN.md](e2e/PLAN.md); `cd e2e && npm run report` opens the HTML report.
+
 ## Architecture
 
 ```mermaid
@@ -133,6 +137,7 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 | Replay | `go test ./internal/workflows -run Replay` | Real histories from the stack still replay, so a change can't break running workflows |
 | Lab | http://localhost:8080/#lab | Every scenario above, live, with links to each workflow's history |
 | End to end | `scripts/e2e.sh` (stack running) | 20-way race for one seat has one winner, HTTP codes, SSE, flight and order agree |
+| Live browser | `make e2e-ui` / `make demo` | Every user-facing case in [e2e/PLAN.md](e2e/PLAN.md), driven through the UI |
 
 ## API
 

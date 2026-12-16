@@ -1,0 +1,19 @@
+{
+  "name": "flight-booking-e2e",
+  "version": "1.0.0",
+  "description": "Live browser end-to-end tests; plan in PLAN.md",
+  "scripts": {
+    "test": "playwright test",
+    "demo": "DEMO=1 playwright test",
+    "outage": "E2E_WORKER_OUTAGE=1 playwright test -g E2E-09 --workers=1",
+    "report": "playwright show-report",
+    "typecheck": "tsc"
+  },
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}
