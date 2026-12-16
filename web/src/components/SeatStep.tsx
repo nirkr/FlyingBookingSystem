@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { api } from "../api";
-import { plural } from "../format";
+import { money, plural } from "../format";
 import type { Flight, FlightState, OrderState, SeatID } from "../types";
 import type { Run } from "../useAction";
 import { useEventStream } from "../useEventStream";
-import { isPickable, SeatMap } from "./SeatMap";
+import { isPickable, SeatMap, seatPosition } from "./SeatMap";
 import { Card, StepFooter } from "./ui";
 
 interface Props {
@@ -26,6 +26,7 @@ export function SeatStep({ flight, passengers, order, orderId, busy, run, onOrde
   const [selected, setSelected] = useState<SeatID[]>(order?.seats ?? []);
   // A seat someone else grabs drops out of the pick live, before the server would reject it.
   const picked = selected.filter((id) => isPickable(seatMap.data, id, orderId));
+  const lost = selected.filter((id) => !picked.includes(id));
   const held = order?.seats ?? [];
 
   // At the passenger limit a new pick replaces the oldest one.
@@ -49,6 +50,18 @@ export function SeatStep({ flight, passengers, order, orderId, busy, run, onOrde
     <Card title={`Choose ${plural(passengers, "seat")}`} subtitle={subtitle}>
       {seatMap.error && <div className="error">{seatMap.error}</div>}
       <SeatMap flight={flight} seats={seatMap.data} orderId={orderId} selected={picked} editable={!busy} onToggle={toggle} />
+      {lost.length > 0 && <div className="warn">{lost.join(", ")} was just taken by another traveller. Pick another seat.</div>}
+      <div className="picks">
+        {Array.from({ length: passengers }, (_, i) => picked[i]).map((id, i) => id ? (
+          <span key={i} className="pick">
+            Passenger {i + 1} · <b>{id}</b> <span className="muted">{seatPosition(flight, id)}</span>
+            <button className="link" disabled={busy} aria-label={`Remove ${id}`} onClick={() => toggle(id)}>✕</button>
+          </span>
+        ) : (
+          <span key={i} className="pick empty">Passenger {i + 1} · pick a seat</span>
+        ))}
+        <span className="pick-total">{picked.length} × {money(flight.price)} = <b>{money(flight.price * picked.length)}</b></span>
+      </div>
       <StepFooter onBack={onBack} busy={busy} onNext={proceed} nextDisabled={missing !== 0}
         nextLabel={missing > 0 ? `Pick ${plural(missing, "more seat")}` : `Hold ${picked.join(", ")} & continue`} />
     </Card>
