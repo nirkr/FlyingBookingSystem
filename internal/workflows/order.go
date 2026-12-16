@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	// holdGrace keeps the flight's own hold alive past the order deadline, covering the longest payment.
+	// holdGrace keeps the flight's hold alive past the order deadline until payment pins it.
 	holdGrace = 2 * time.Minute
 
 	paymentBudget        = 10 * time.Second
@@ -160,8 +160,12 @@ func (o *order) validateOpen(ctx workflow.Context) error {
 	return nil
 }
 
-// pay validates the code within the retry budget, charges, books the seats and confirms.
+// pay pins the hold, validates the code within its budget, charges, then books the seats.
 func (o *order) pay(ctx workflow.Context) {
+	if err := o.pinHold(ctx); err != nil {
+		o.fail(ctx, booking.OrderExpired, "Your seat hold ran out before payment started, so nothing was charged.")
+		return
+	}
 	payment := booking.PaymentRequest{OrderID: o.state.OrderID, Code: o.code}
 	if err := workflow.ExecuteActivity(paymentCtx(ctx), act.ValidatePaymentCode, payment).Get(ctx, nil); err != nil {
 		o.fail(ctx, booking.OrderPaymentFailed, fmt.Sprintf("Payment failed after %d attempts, so the seats were released.", paymentAttempts))
@@ -173,8 +177,9 @@ func (o *order) pay(ctx workflow.Context) {
 		return
 	}
 	if err := workflow.ExecuteActivity(flightCtx(ctx), act.FlightConfirmSeats, o.flightOrder()).Get(ctx, nil); err != nil {
-		o.compensateCharge(ctx)
-		o.fail(ctx, booking.OrderPaymentFailed, "Your seats couldn't be confirmed, so the payment was refunded.")
+		// Only an operator can remove a pinned hold, so this needs a person, not an automatic refund.
+		workflow.GetLogger(ctx).Error("paid order lost its pinned seats; refund by hand", "error", err)
+		o.fail(ctx, booking.OrderPaymentFailed, "Your seats couldn't be booked; support will refund the charge.")
 		return
 	}
 	o.change(func(s *booking.OrderState) { s.Status, s.ConfirmationCode = booking.OrderConfirmed, confirmation })
@@ -183,10 +188,10 @@ func (o *order) pay(ctx workflow.Context) {
 	}
 }
 
-func (o *order) compensateCharge(ctx workflow.Context) {
-	if err := workflow.ExecuteActivity(flightCtx(ctx), act.RefundCharge, o.state.OrderID).Get(ctx, nil); err != nil {
-		workflow.GetLogger(ctx).Error("refund failed; needs manual follow-up", "error", err)
-	}
+// pinHold removes the hold's deadline so the seats can't be lost while payment runs.
+func (o *order) pinHold(ctx workflow.Context) error {
+	req := booking.ReplaceHoldRequest{FlightID: o.state.FlightID, OrderID: o.state.OrderID, Seats: o.state.Seats}
+	return workflow.ExecuteActivity(flightCtx(ctx), act.FlightReplaceHold, req).Get(ctx, nil)
 }
 
 // fail ends the order and releases its seats; FlightWorkflow's own sweep is the backstop if the release fails.

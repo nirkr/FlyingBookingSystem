@@ -35,7 +35,7 @@ func CheckHold(m SeatMap, orderID string, requested []SeatID, now time.Time) err
 	return nil
 }
 
-// ApplyHold makes requested the order's full held set: seats it no longer wants are freed.
+// ApplyHold makes requested the order's full held set: seats it no longer wants are freed. A zero holdUntil pins the hold.
 func ApplyHold(m SeatMap, orderID string, requested []SeatID, holdUntil time.Time) SeatMap {
 	out := ReleaseOrder(m, orderID)
 	for _, id := range requested {
@@ -79,7 +79,7 @@ func HasExpired(m SeatMap, now time.Time) bool {
 func NextExpiry(m SeatMap) (time.Time, bool) {
 	var next time.Time
 	for _, s := range m {
-		if s.Status == SeatHeld && (next.IsZero() || s.HoldUntil.Before(next)) {
+		if s.Status == SeatHeld && !s.HoldUntil.IsZero() && (next.IsZero() || s.HoldUntil.Before(next)) {
 			next = s.HoldUntil
 		}
 	}
@@ -91,7 +91,7 @@ func isFreeFor(s SeatState, orderID string, now time.Time) bool {
 }
 
 func isExpired(s SeatState, now time.Time) bool {
-	return s.Status == SeatHeld && !s.HoldUntil.After(now)
+	return s.Status == SeatHeld && !s.HoldUntil.IsZero() && !s.HoldUntil.After(now)
 }
 
 // mapSeats returns a copy of m with change applied to seats matching match.

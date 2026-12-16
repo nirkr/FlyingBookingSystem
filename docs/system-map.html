@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booking system map</title>
+<meta name="claude:search" content="A visual explainer of a flight seat booking system built on Temporal. It maps the services, the two workflows and their state machines, lets you step through booking scenarios to watch history events and state change, and shows what data is saved where and what survives each kind of restart. Reads like a survey map with a legend panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --sea:light-dark(#bfe3ee,#0d1c24);--land:light-dark(#fbfbf2,#12262f);--ink:light-dark(#13242e,#e8efe9);
+  --soft:light-dark(#4b5d66,#a9bcc2);--brown:light-dark(#a8551b,#e39a5f);--mag:light-dark(#d6127e,#ff5cad);
+  --line:light-dark(#c9d3c6,#2c4652);--card:light-dark(#ffffff,#183340);--wash:light-dark(#eef6f0,#163038)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--land);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.05;margin:0;font-weight:800}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,38px);margin-bottom:8px}
+h3{font-size:20px;margin-bottom:10px}
+p{margin:0 0 12px;max-width:70ch}
+code,.mono{font-family:"Overpass Mono",ui-monospace,monospace;font-size:14px}
+code{overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.sea{background:var(--sea)}
+.muted{color:var(--soft)}
+.scroll{overflow-x:auto}
+svg{display:block;max-width:100%;height:auto}
+svg text{fill:currentColor;font-family:Overpass,system-ui,sans-serif}
+figure{margin:0}
+figcaption{color:var(--soft);font-size:14px;margin-top:10px;max-width:80ch}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(16px,3vw,40px);align-items:start}
+.legend{background:var(--land);border:2px solid var(--ink);padding:18px 20px;font-size:15px}
+.legend h3{font-size:17px}
+.legend dl{margin:0;display:grid;gap:10px}
+.legend dt{font-weight:800}
+.legend dd{margin:0;color:var(--soft)}
+.map{background:var(--land);border:2px solid var(--ink);padding:clamp(8px,1.5vw,18px)}
+nav.scroll{display:flex;gap:6px;margin-top:18px;white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;border:1.5px solid var(--ink);padding:8px 14px;font-weight:600;font-size:15px;flex:none}
+nav a:hover,nav a:focus-visible{background:var(--ink);color:var(--land)}
+
+/* workflow columns */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,36px)}
+.panel{background:var(--card);border:1.5px solid var(--line);padding:clamp(14px,2vw,22px)}
+.rows{display:grid;gap:0;margin-top:14px;border-top:1.5px solid var(--line)}
+.row{display:grid;grid-template-columns:86px minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.row b{font-family:"Overpass Mono",monospace;font-size:14px}
+.row .to{grid-column:2;color:var(--soft);font-size:14px}
+.chip{align-self:start;justify-self:start;font-size:13px;font-weight:600;padding:2px 8px;border:1.5px solid currentColor}
+.k-update{color:var(--mag)}.k-query{color:var(--brown)}.k-timer{color:var(--soft)}.k-loop{color:var(--ink)}
+
+/* walkthrough */
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 18px}
+button{font:600 16px Overpass,system-ui,sans-serif;min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:var(--land);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--land)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,a:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.stepno{font-weight:800;margin-left:auto}
+.walk{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(14px,2.5vw,28px);align-items:start}
+.seq{background:var(--card);border:1.5px solid var(--line);padding:12px 10px 6px;min-width:620px}
+.lanes,.srow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:relative}
+.lanes div{text-align:center;font-weight:800;font-size:14px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.srow{min-height:44px;cursor:pointer}
+.srow::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/12 - 1px),var(--line) calc(100%/12 - 1px) calc(100%/12),transparent calc(100%/12) calc(100%/6))}
+.arrow{position:absolute;top:24px;height:2px;background:currentColor}
+.arrow::after{content:"";position:absolute;top:-5px;border:6px solid transparent}
+.arrow.r::after{right:-2px;border-left:9px solid currentColor;border-right:0}
+.arrow.l::after{left:-2px;border-right:9px solid currentColor;border-left:0}
+.self{position:absolute;top:14px;width:22px;height:18px;border:2px solid currentColor;border-left:0;border-radius:0 10px 10px 0}
+.lbl{position:absolute;top:4px;font-size:13px;white-space:nowrap;transform:translateX(-50%);background:var(--card);padding:0 4px;line-height:1.3}
+.srow{color:var(--line)}
+.srow.done{color:var(--soft)}
+.srow.now{color:var(--mag)}
+.srow.now .lbl{font-weight:800;color:var(--mag)}
+.srow.done .lbl{color:var(--ink)}
+.srow.todo .lbl{color:var(--soft);opacity:.6}
+.side{display:grid;gap:14px}
+.side .panel h3{font-size:16px;margin-bottom:8px}
+.say{font-size:17px;border-left:4px solid var(--mag);padding:4px 0 4px 12px;margin:0}
+.tape{display:flex;flex-direction:column;gap:3px;max-height:230px;overflow-y:auto}
+.ev{font-family:"Overpass Mono",monospace;font-size:13px;padding:3px 8px;background:var(--wash);border-left:3px solid var(--line)}
+.ev.new{border-left-color:var(--mag);background:color-mix(in srgb,var(--mag) 14%,var(--card))}
+.ev i{font-style:normal;color:var(--soft)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;font-family:"Overpass Mono",monospace;font-size:13px}
+.kv span:nth-child(odd){color:var(--soft)}
+.kv .chg{color:var(--mag);font-weight:600}
+
+/* activities */
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.act{background:var(--card);border:1.5px solid var(--line);padding:14px 16px}
+.act b{font-family:"Overpass Mono",monospace;font-size:15px;display:block;margin-bottom:4px}
+.act p{font-size:15px;margin:0 0 8px}
+.act small{display:block;color:var(--soft);font-size:13px}
+.act.flt b{color:var(--mag)}
+
+/* persistence */
+pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;font:13px/1.5 "Overpass Mono",monospace;overflow-x:auto}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.three h3{font-size:16px;margin:0 0 6px}
+.three p{font-size:14px;color:var(--soft)}
+.matrix{border-collapse:collapse;width:100%;min-width:760px;font-size:14px;background:var(--card)}
+.matrix th,.matrix td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.matrix thead th{background:var(--ink);color:var(--land);font-weight:600}
+.matrix tbody th{font-weight:600}
+.matrix tbody th small{display:block;font-weight:400;color:var(--soft)}
+.c{font-weight:600;white-space:nowrap}
+.c-kept{color:light-dark(#1f6b3a,#7fd69b)}
+.c-rebuilt{color:var(--brown)}
+.c-lost{color:var(--mag)}
+.c-redone{color:var(--soft)}
+.qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+.qa div{border-top:2px solid var(--ink);padding-top:10px}
+.qa b{display:block;font-size:17px;margin-bottom:4px}
+.qa p{font-size:15px;margin:0}
+
+.evx{min-width:820px}
+.evx td:first-child{font-family:"Overpass Mono",monospace;color:var(--soft);white-space:nowrap}
+.evx td:nth-child(2){font-family:"Overpass Mono",monospace;font-size:13px;white-space:nowrap}
+.evx tr.grp td{background:var(--wash);font-style:italic;color:var(--soft)}
+.nest{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+.who td:first-child{font-weight:700;white-space:nowrap}
+.callout{border-left:4px solid var(--mag);background:var(--card);padding:12px 16px;margin-top:16px;font-size:15px}
+@media (max-width:900px){.nest{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.hero,.two,.walk,.three,.qa{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:no-preference){.srow .arrow,.srow .lbl{transition:color .2s}}
+</style>
+</head>
+<body>
+
+<header class="band sea">
+ <div class="wrap">
+  <h1>Booking system map</h1>
+  <p class="muted" style="margin-top:10px">Four services, two workflows, one durable log. Read the map, then step through a booking below and watch what is written where.</p>
+  <div class="hero" style="margin-top:22px">
+   <figure class="map">
+    <svg viewBox="0 0 1000 470" role="img" aria-label="Architecture: the browser talks HTTP and SSE to nginx and the Go server; the server starts, queries and updates workflows on the Temporal server over gRPC; the worker polls Temporal for tasks and runs OrderWorkflow, FlightWorkflow and activities; Temporal appends every event to temporal.db on a Docker volume.">
+     <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+      <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--mag)"/></marker>
+     </defs>
+     <g fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="20" y="190" width="140" height="110"/>
+      <rect x="215" y="205" width="110" height="80"/>
+      <rect x="375" y="190" width="150" height="110"/>
+      <rect x="580" y="30" width="250" height="140"/>
+      <rect x="580" y="250" width="400" height="200" stroke-dasharray="6 4"/>
+      <rect x="600" y="300" width="170" height="62" stroke="var(--mag)"/>
+      <rect x="790" y="300" width="170" height="62" stroke="var(--mag)"/>
+      <rect x="600" y="388" width="360" height="46"/>
+      <path d="M880 60 v80 a50 12 0 0 0 100 0 v-80" />
+      <ellipse cx="930" cy="60" rx="50" ry="12"/>
+     </g>
+     <g stroke="currentColor" stroke-width="2" fill="none">
+      <line x1="162" y1="245" x2="213" y2="245" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <line x1="327" y1="245" x2="373" y2="245" marker-end="url(#ah)"/>
+      <polyline points="525,215 552,215 552,120 578,120" marker-end="url(#ah)"/>
+      <line x1="680" y1="172" x2="680" y2="248" marker-end="url(#ah)"/>
+      <line x1="760" y1="248" x2="760" y2="172" marker-end="url(#ah)"/>
+      <line x1="832" y1="100" x2="878" y2="100" marker-end="url(#ah)"/>
+      <line x1="685" y1="364" x2="685" y2="386" marker-end="url(#ah)"/>
+     </g>
+     <path d="M900 386 V 364" stroke="var(--mag)" stroke-width="2" fill="none" marker-end="url(#am)"/>
+     <g font-size="15" font-weight="800" text-anchor="middle">
+      <text x="90" y="222">Browser</text>
+      <text x="270" y="236">web</text>
+      <text x="450" y="222">server · Go</text>
+      <text x="705" y="62">Temporal server</text>
+      <text x="685" y="327">OrderWorkflow</text>
+      <text x="875" y="327">FlightWorkflow</text>
+      <text x="930" y="98" font-size="14">temporal.db</text>
+     </g>
+     <text x="600" y="278" font-size="15" font-weight="800">worker · Go: runs all business code</text>
+     <g font-size="12" text-anchor="middle" class="muted">
+      <text x="90" y="244">React wizard</text>
+      <text x="90" y="262">countdown from</text>
+      <text x="90" y="278">expiresAt</text>
+      <text x="270" y="256">nginx :8080</text>
+      <text x="270" y="272">serves app</text>
+      <text x="450" y="244">REST + SSE</text>
+      <text x="450" y="262">flight catalog</text>
+      <text x="450" y="278">no saved state</text>
+      <text x="705" y="90">task queue "flight-booking"</text>
+      <text x="705" y="110">durable timers</text>
+      <text x="705" y="130">event histories · visibility</text>
+      <text x="705" y="150">:7233 gRPC · :8233 UI</text>
+      <text x="930" y="118">SQLite on volume</text>
+      <text x="930" y="134">temporal-data</text>
+      <text x="685" y="347">one per order</text>
+      <text x="875" y="347">one per flight · owns seats</text>
+      <text x="780" y="408">activities: payment · charge · confirm mail</text>
+      <text x="780" y="425">FlightReplaceHold / ConfirmSeats / ReleaseSeats</text>
+     </g>
+     <g font-size="12">
+      <text x="187" y="235" text-anchor="middle">HTTP</text>
+      <text x="187" y="265" text-anchor="middle">SSE</text>
+      <text x="350" y="235" text-anchor="middle">/api</text>
+      <text x="548" y="108" text-anchor="end">start · query · update (gRPC)</text>
+      <text x="672" y="215" text-anchor="end">tasks</text>
+      <text x="768" y="215">commands + results</text>
+      <text x="855" y="90" text-anchor="middle">writes</text>
+      <text x="676" y="380" text-anchor="end">calls</text>
+      <text x="892" y="380" text-anchor="end" style="fill:var(--mag)">Update via Temporal</text>
+     </g>
+    </svg>
+    <figcaption>The server and worker never talk to each other. Everything goes through Temporal, which writes every step to <code>temporal.db</code> before anything moves on.</figcaption>
+   </figure>
+   <aside class="legend">
+    <h3>Map legend</h3>
+    <dl>
+     <dt>Temporal is the database</dt><dd>No Postgres, no ORM. Seats and orders are workflow state; their event logs are the saved copy.</dd>
+     <dt>Worker = the code, Temporal = the memory</dt><dd>Kill the worker and nothing is lost: a new one replays the log and carries on.</dd>
+     <dt>One flight, one line</dt><dd>Every seat change for a flight goes through its single FlightWorkflow, one at a time. That is the double-booking guard.</dd>
+     <dt>Magenta</dt><dd>Updates: how a caller changes a workflow's state.</dd>
+    </dl>
+   </aside>
+  </div>
+  <nav class="scroll" aria-label="Sections">
+   <a href="#workflows">Workflows</a><a href="#walk">Step through</a><a href="#activities">Activities</a><a href="#saved">What is saved</a><a href="#events">Events</a><a href="#resets">Resets</a><a href="#prod">Now vs production</a><a href="#whatif">What if…</a><a href="#questions">Interview questions</a>
+  </nav>
+ </div>
+</header>
+
+<section class="band" id="workflows">
+ <div class="wrap">
+  <h2>Two workflows, each owns one thing</h2>
+  <p class="muted">OrderWorkflow owns one customer's journey and its 15-minute clock. FlightWorkflow owns one flight's seats. The order never touches seats directly; it asks the flight.</p>
+  <div class="two" style="margin-top:18px">
+   <div class="panel">
+    <h3>OrderWorkflow <span class="muted mono">order-&lt;uuid&gt;</span></h3>
+    <figure>
+     <svg viewBox="0 0 560 290" role="img" aria-label="Order states: CREATED to SEATS_HELD on UpdateSeats, SEATS_HELD loops on UpdateSeats resetting the timer, SEATS_HELD to PAYING on Pay, PAYING to CONFIRMED or PAYMENT_FAILED, CREATED or SEATS_HELD to EXPIRED when the 15 minute timer fires.">
+      <g fill="none" stroke="currentColor" stroke-width="2">
+       <rect x="15" y="80" width="120" height="40"/><rect x="205" y="80" width="130" height="40"/><rect x="415" y="80" width="120" height="40"/>
+       <rect x="15" y="225" width="120" height="40" stroke="var(--mag)"/><rect x="225" y="225" width="160" height="40" stroke="var(--mag)"/><rect x="415" y="225" width="125" height="40" stroke="var(--mag)" stroke-width="3"/>
+       <line x1="135" y1="100" x2="203" y2="100" marker-end="url(#ah)"/>
+       <line x1="335" y1="100" x2="413" y2="100" marker-end="url(#ah)"/>
+       <path d="M240 80 C 240 30, 300 30, 300 78" marker-end="url(#ah)"/>
+       <line x1="75" y1="120" x2="75" y2="223" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+       <line x1="230" y1="120" x2="120" y2="223" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+       <line x1="460" y1="120" x2="330" y2="223" marker-end="url(#ah)"/>
+       <line x1="490" y1="120" x2="490" y2="223" marker-end="url(#ah)"/>
+      </g>
+      <g font-size="13" font-weight="800" text-anchor="middle">
+       <text x="75" y="105">CREATED</text><text x="270" y="105">SEATS_HELD</text><text x="475" y="105">PAYING</text>
+       <text x="75" y="250">EXPIRED</text><text x="305" y="250">PAYMENT_FAILED</text><text x="477" y="250">CONFIRMED</text>
+      </g>
+      <g font-size="12" text-anchor="middle">
+       <text x="170" y="92">UpdateSeats</text><text x="374" y="92">Pay</text>
+       <text x="270" y="26">UpdateSeats again · clock back to 15:00</text>
+       <text x="84" y="168" text-anchor="start">15 min</text>
+       <text x="190" y="190">timer fires</text>
+       <text x="372" y="160" text-anchor="end">3 declines</text><text x="372" y="175" text-anchor="end">or 10 s gone</text>
+       <text x="500" y="165" text-anchor="start">paid +</text><text x="500" y="180" text-anchor="start">booked</text>
+       <text x="475" y="70">clock frozen here</text>
+      </g>
+     </svg>
+     <figcaption>Dashed: the durable timer. Every red-outlined end state releases or books seats on the flight before the workflow closes.</figcaption>
+    </figure>
+    <div class="rows" id="orderRows"></div>
+   </div>
+   <div class="panel">
+    <h3>FlightWorkflow <span class="muted mono">flight-LY315-20261215</span></h3>
+    <figure>
+     <svg viewBox="0 0 560 290" role="img" aria-label="Seat states: AVAILABLE to HELD on ReplaceHold, HELD to BOOKED on ConfirmSeats, HELD back to AVAILABLE on ReleaseSeats or when the sweep finds holdUntil passed; ReplaceHold from the same order keeps the seat held.">
+      <g fill="none" stroke="currentColor" stroke-width="2">
+       <rect x="20" y="125" width="140" height="44"/><rect x="230" y="125" width="110" height="44" stroke="var(--mag)"/><rect x="420" y="125" width="125" height="44" stroke-width="3"/>
+       <path d="M110 125 C 140 60, 230 60, 260 123" marker-end="url(#ah)"/>
+       <path d="M265 169 C 235 235, 140 235, 110 171" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+       <line x1="340" y1="147" x2="418" y2="147" marker-end="url(#ah)"/>
+       <path d="M300 125 C 300 85, 340 85, 330 123" marker-end="url(#ah)"/>
+      </g>
+      <g font-size="13" font-weight="800" text-anchor="middle">
+       <text x="90" y="152">AVAILABLE</text><text x="285" y="152">HELD</text><text x="482" y="152">BOOKED</text>
+      </g>
+      <g font-size="12" text-anchor="middle">
+       <text x="160" y="72">ReplaceHold</text>
+       <text x="350" y="78">same order re-sends</text>
+       <text x="380" y="139">ConfirmSeats</text>
+       <text x="185" y="248">ReleaseSeats, or sweep</text><text x="185" y="264">after holdUntil</text>
+      </g>
+     </svg>
+     <figcaption>A held seat carries its order ID and a deadline 2 minutes past the order's. If an order dies without releasing, the flight frees the seat by itself.</figcaption>
+    </figure>
+    <div class="rows" id="flightRows"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band sea" id="walk">
+ <div class="wrap">
+  <h2>Step through a booking</h2>
+  <p class="muted">Pick a scenario and press Next. Each step shows the call, the events Temporal writes to disk, and the state that changes in the worker's memory. Seat 7C on flight LY315 is the example.</p>
+  <div class="controls" role="group" aria-label="Scenario">
+   <span id="scen"></span>
+   <button id="prev" type="button">← Back</button>
+   <button id="next" type="button">Next →</button>
+   <span class="stepno" id="stepno"></span>
+  </div>
+  <div class="walk">
+   <div class="scroll"><div class="seq">
+    <div class="lanes"><div>Browser</div><div>Server</div><div>Temporal</div><div>Order WF</div><div>Activity</div><div>Flight WF</div></div>
+    <div id="seq"></div>
+   </div></div>
+   <div class="side">
+    <p class="say" id="say"></p>
+    <div class="panel"><h3>Order history · temporal.db</h3><div class="tape" id="hOrder"></div></div>
+    <div class="panel"><h3>Flight history · temporal.db</h3><div class="tape" id="hFlight"></div></div>
+    <div class="panel"><h3>State in worker memory</h3><div class="kv" id="state"></div></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="activities">
+ <div class="wrap">
+  <h2>Activities are the only doors out</h2>
+  <p class="muted">Workflow code may not do I/O, so anything that touches the outside world, including another workflow, is an activity. Temporal retries activities by policy and records only the final outcome.</p>
+  <div class="acts" id="acts" style="margin-top:16px"></div>
+ </div>
+</section>
+
+<section class="band sea" id="saved">
+ <div class="wrap">
+  <h2>What is saved, and in what shape</h2>
+  <p class="muted">Three layers. Only the first is on disk; the other two are rebuilt from it.</p>
+  <figure class="map" style="margin:18px 0 22px">
+   <svg viewBox="0 0 1000 250" role="img" aria-label="Persistence layers: event histories on disk in temporal.db are replayed by the worker into in-memory workflow state, which the server reads through queries and streams to the browser as JSON snapshots.">
+    <g fill="none" stroke="currentColor" stroke-width="2">
+     <path d="M30 70 v120 a90 16 0 0 0 180 0 v-120"/><ellipse cx="120" cy="70" rx="90" ry="16"/>
+     <rect x="300" y="55" width="220" height="150" stroke="var(--mag)"/>
+     <rect x="610" y="70" width="160" height="120"/>
+     <rect x="850" y="80" width="130" height="100"/>
+     <line x1="212" y1="130" x2="298" y2="130" marker-end="url(#ah)"/>
+     <line x1="522" y1="130" x2="608" y2="130" marker-end="url(#ah)"/>
+     <line x1="772" y1="130" x2="848" y2="130" marker-end="url(#ah)"/>
+     <path d="M410 53 C 410 28, 120 28, 120 52" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+    </g>
+    <g font-size="15" font-weight="800" text-anchor="middle">
+     <text x="120" y="112">Event histories</text><text x="410" y="85">Workflow state</text><text x="690" y="100">Snapshot JSON</text><text x="915" y="110">Screen</text>
+    </g>
+    <g font-size="12" text-anchor="middle">
+     <text x="120" y="132">temporal.db (SQLite)</text><text x="120" y="150">Docker volume</text><text x="120" y="168">on disk · durable</text>
+     <text x="410" y="108">Go structs in the worker</text><text x="410" y="128">FlightState: seat map</text><text x="410" y="146">OrderState: status, seats, expiresAt</text><text x="410" y="166">memory · rebuilt by replay</text><text x="410" y="186">version++ on every change</text>
+     <text x="690" y="122">query every 500 ms</text><text x="690" y="140">per open tab</text><text x="690" y="158">sent if version moved</text>
+     <text x="915" y="130">EventSource</text><text x="915" y="148">countdown local</text>
+     <text x="255" y="120">replay</text><text x="565" y="120">query</text><text x="810" y="120">SSE</text>
+     <text x="265" y="16">each command the code makes becomes a new event</text>
+    </g>
+   </svg>
+   <figcaption>Disk holds facts that happened ("update accepted", "timer fired"), not the seat map itself. The seat map is what you get by replaying those facts through the workflow code.</figcaption>
+  </figure>
+  <h3 style="margin-top:8px">Volume vs temporal.db: not the same thing, nested</h3>
+  <div class="nest" style="margin:10px 0 24px">
+   <figure class="map" style="margin:0">
+    <svg viewBox="0 0 520 330" role="img" aria-label="Nested boxes: the OrbStack VM contains the Docker volume temporal-data, mounted at /home/temporal, which contains one file, temporal.db, a SQLite database whose tables hold event histories, current executions, timers and task queues, and visibility rows.">
+     <g fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="10" y="10" width="500" height="310" stroke-dasharray="6 4"/>
+      <rect x="35" y="50" width="450" height="255"/>
+      <rect x="60" y="100" width="400" height="190" stroke="var(--mag)"/>
+     </g>
+     <g fill="var(--wash)" stroke="var(--line)">
+      <rect x="80" y="150" width="175" height="56"/><rect x="265" y="150" width="175" height="56"/>
+      <rect x="80" y="218" width="175" height="56"/><rect x="265" y="218" width="175" height="56"/>
+     </g>
+     <g font-size="13">
+      <text x="22" y="32" font-weight="800">OrbStack VM (Docker's Linux machine)</text>
+      <text x="47" y="74" font-weight="800">Docker volume  temporal-data</text>
+      <text x="47" y="92" class="mono" font-size="12">mounted at /home/temporal · owner: Docker</text>
+      <text x="72" y="124" font-weight="800" fill="var(--mag)">temporal.db  (SQLite file, ~4.6 MB)</text>
+      <text x="72" y="141" font-size="12">written only by the Temporal server · owner: Temporal</text>
+     </g>
+     <g font-size="12" text-anchor="middle">
+      <text x="167" y="174" font-weight="700">history events</text><text x="167" y="192">append-only, per run</text>
+      <text x="352" y="174" font-weight="700">executions</text><text x="352" y="192">running? which run?</text>
+      <text x="167" y="242" font-weight="700">timers · task queues</text><text x="167" y="260">what fires / runs next</text>
+      <text x="352" y="242" font-weight="700">visibility</text><text x="352" y="260">list &amp; search in UI</text>
+     </g>
+    </svg>
+   </figure>
+   <div class="scroll"><table class="matrix who" style="min-width:0">
+    <thead><tr><th>Layer</th><th>Responsibility</th><th>Knows about workflows?</th></tr></thead>
+    <tbody>
+     <tr><td>Docker volume</td><td>A folder that outlives containers. Without it, recreating the <code>temporal</code> container would wipe the file. Deleted only by <code>docker compose down -v</code>.</td><td>No. It just holds bytes.</td></tr>
+     <tr><td>temporal.db</td><td>Temporal's own database. <code>--db-filename</code> picks the path; without the flag the dev server keeps it in RAM. In production this is Postgres or Cassandra.</td><td>Yes. Temporal owns its schema.</td></tr>
+     <tr><td>Event history</td><td>Rows inside <code>temporal.db</code>, one append-only log per workflow run. The source of truth that replay reads.</td><td>It is the workflow's past.</td></tr>
+    </tbody>
+   </table></div>
+  </div>
+  <p class="callout"><b>Hard drive → database file → rows.</b> The volume is the drive, temporal.db is the database file on it, and event histories are rows in that file. One flight = one running <code>FlightWorkflow</code>: its seat map lives in the worker's memory, and its history lives in temporal.db.</p>
+  <h3 style="margin-top:24px">The three shapes</h3>
+  <div class="three">
+   <div><h3>1 · Event history (on disk)</h3><p>One append-only log per workflow run. Real events from your stack.</p>
+<pre>1  WorkflowExecutionStarted
+     {orderId, flightId, fare, hold: 15m}
+5  UpdateAccepted   UpdateSeats ["7C"]
+6  ActivityScheduled FlightReplaceHold
+9  ActivityCompleted
+13 UpdateCompleted
+14 TimerStarted     15m
+19 TimerFired
+23 ActivityScheduled FlightReleaseSeats
+25 ActivityCompleted
+29 WorkflowExecutionCompleted
+     {status: "EXPIRED"}</pre></div>
+   <div><h3>2 · FlightState (memory)</h3><p>The seat map. Passed whole into the next run on ContinueAsNew.</p>
+<pre>{
+  "flightId": "LY315-20261215",
+  "version": 42,
+  "seats": {
+    "7C": { "status": "HELD",
+            "orderId": "de6e8fa0…",
+            "holdUntil": "…10:17:00Z" },
+    "6C": { "status": "BOOKED",
+            "orderId": "a1b2…" },
+    "1A": { "status": "AVAILABLE" }
+    // 120 seats: rows 1–20 × A–F
+  }
+}</pre></div>
+   <div><h3>3 · OrderState (memory)</h3><p>What GetStatus returns and SSE streams.</p>
+<pre>{
+  "orderId": "de6e8fa0…",
+  "flightId": "LY315-20261215",
+  "status": "SEATS_HELD",
+  "seats": ["7C"],
+  "fare": 298, "total": 298,
+  "expiresAt": "…10:15:00Z",
+  "version": 1
+  // + failureReason,
+  //   confirmationCode
+}</pre></div>
+  </div>
+  <p class="muted" style="margin-top:16px">Also in <code>temporal.db</code>: the <b>visibility</b> table, one row per workflow (type, status, start and close time), which powers the UI list. Histories are kept for the namespace's retention period after a workflow closes, then deleted. Not saved anywhere: the flight catalog, which the server regenerates from code and the date on every start.</p>
+ </div>
+</section>
+
+<section class="band" id="events">
+ <div class="wrap">
+  <h2>Events, read line by line</h2>
+  <p class="muted">Real histories from your stack (<code>temporal workflow show</code>). Each row says what wrote the event, what it carries, and what replay does with it. Every "workflow task" trio (Scheduled → Started → Completed) is one turn of the worker running workflow code; those rows are grouped.</p>
+  <h3 style="margin-top:18px">Order <span class="mono muted">order-…</span> that expired: 29 events</h3>
+  <div class="scroll"><table class="matrix evx">
+   <thead><tr><th>#</th><th>Event</th><th>Written when</th><th>Carries</th><th>On replay</th></tr></thead>
+   <tbody>
+    <tr><td>1</td><td>WorkflowExecutionStarted</td><td>Server calls <code>StartWorkflow</code> (POST /api/orders)</td><td>Input: <code>{orderId, flightId, fare, holdDuration}</code></td><td>Code starts again from this input</td></tr>
+    <tr class="grp"><td>2–4</td><td>WorkflowTask ×3</td><td>Worker runs the code until it waits</td><td>Which worker, how long</td><td>Re-executed, nothing new written</td></tr>
+    <tr><td>5</td><td>UpdateAccepted</td><td>Browser picks seats → server sends <code>UpdateSeats</code>; validator passed</td><td><code>["7C"]</code> and the UpdateID</td><td>Handler runs again with the same seats</td></tr>
+    <tr><td>6</td><td>ActivityTaskScheduled</td><td>Handler calls <code>FlightReplaceHold</code></td><td>Activity name, args, timeouts, retry policy</td><td>Matched to the code's call; <b>not run again</b></td></tr>
+    <tr><td>7–8</td><td>ActivityTaskStarted</td><td>A worker picked up the activity</td><td><code>attempt</code> (retries are counted here, not as extra events)</td><td>—</td></tr>
+    <tr><td>9</td><td>ActivityTaskCompleted</td><td>FlightWorkflow accepted the hold</td><td>The activity's result</td><td>Result handed back to the code from here</td></tr>
+    <tr><td>13</td><td>UpdateCompleted</td><td>Handler returned</td><td>Return value, sent back to the HTTP caller</td><td>—</td></tr>
+    <tr><td>14</td><td>TimerStarted</td><td>Main loop arms the hold timer</td><td><code>15m</code></td><td>Timer recreated, same ID</td></tr>
+    <tr><td>19</td><td>TimerFired</td><td>Temporal's clock, 15 min later (no worker needed)</td><td>Timer ID</td><td>Code sees "expired" at the same point</td></tr>
+    <tr><td>23–25</td><td>Activity <code>FlightReleaseSeats</code></td><td>Order frees its seats</td><td><code>{flightId, orderId}</code></td><td>Not run again</td></tr>
+    <tr><td>29</td><td>WorkflowExecutionCompleted</td><td>Workflow function returned</td><td>Final <code>OrderState</code>: <code>status: "EXPIRED"</code></td><td>History is closed; kept for the retention period</td></tr>
+   </tbody>
+  </table></div>
+  <h3 style="margin-top:24px">Flight <span class="mono muted">flight-LY315-20261215</span>: long-lived</h3>
+  <div class="scroll"><table class="matrix evx">
+   <thead><tr><th>#</th><th>Event</th><th>Written when</th><th>Carries</th><th>On replay</th></tr></thead>
+   <tbody>
+    <tr><td>1</td><td>WorkflowExecutionStarted</td><td>First seat-map view or order for this flight (<code>ensureFlight</code>)</td><td>Input: <code>FlightState</code>; empty seat map, or the carried one after ContinueAsNew</td><td>Seat map starts from this</td></tr>
+    <tr><td>5</td><td>TimerStarted</td><td>Sweep loop sleeps; nothing held yet</td><td><code>86400s</code> (idle wake, 24 h)</td><td>—</td></tr>
+    <tr><td>9</td><td>UpdateAccepted</td><td>An order's <code>FlightReplaceHold</code> activity sent <code>ReplaceHold</code></td><td><code>{"orderId":"bea41498…","seats":["6C","6D"],"holdUntil":"…06:51:30Z"}</code></td><td>Handler re-applies: 6C, 6D → HELD by bea41498</td></tr>
+    <tr><td>10</td><td>UpdateCompleted</td><td>Handler finished in one step (never blocks)</td><td>OK, or <code>SeatsTaken [..]</code></td><td>—</td></tr>
+    <tr><td>11</td><td>TimerStarted</td><td>Version changed → sweep re-arms until the nearest <code>holdUntil</code></td><td>Time until that deadline</td><td>—</td></tr>
+    <tr><td>15–34</td><td>UpdateAccepted / Completed …</td><td>More holds, confirms, releases from other orders</td><td>One pair per seat change</td><td>Each re-applied in the same order: this is how the seat map is rebuilt</td></tr>
+    <tr><td>36–39</td><td>TimerFired</td><td>A hold deadline passed</td><td>Timer ID</td><td>Sweep frees holds whose order never released them</td></tr>
+    <tr><td>last</td><td>ContinuedAsNew</td><td>History is long (Temporal suggests it)</td><td>The whole current seat map as the next run's input</td><td>Next run starts at event 1 with that map; the old history is closed</td></tr>
+   </tbody>
+  </table></div>
+  <p class="callout"><b>No seat map is stored anywhere as a row.</b> Disk keeps only these facts. The map in memory equals "start input + every accepted ReplaceHold / Confirm / Release, applied in order". ContinueAsNew squashes that into one fresh input so replay stays short.</p>
+ </div>
+</section>
+
+<section class="band sea" id="resets">
+ <div class="wrap">
+  <h2>What survives each kind of reset</h2>
+  <p class="muted">Read across a row: where a piece of data lives decides what a restart does to it. Only <code>docker compose down -v</code> deletes the volume.</p>
+  <div class="scroll" style="margin-top:16px">
+   <table class="matrix" id="matrix"></table>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="prod">
+ <div class="wrap">
+  <h2>Now vs production</h2>
+  <p class="muted">The workflow code stays the same. What changes is where Temporal keeps its data and how many copies of each service run.</p>
+  <div class="scroll" style="margin-top:16px"><table class="matrix">
+   <thead><tr><th>Part</th><th>Now (this repo)</th><th>Production</th></tr></thead>
+   <tbody>
+    <tr><th>Temporal server</th><td><code>temporal server start-dev</code>: one process, all of Temporal's internal services inside it</td><td>Temporal Cloud, or a self-hosted cluster whose services (frontend, history, matching) scale separately</td></tr>
+    <tr><th>Database</th><td>SQLite, a library inside that process; one file <code>temporal.db</code> on a Docker volume</td><td>A separate database: Postgres, MySQL or Cassandra, replicated and backed up</td></tr>
+    <tr><th>Search / UI list</th><td>Same SQLite file</td><td>Elasticsearch, or the SQL database with advanced visibility</td></tr>
+    <tr><th>Worker</th><td>1 container</td><td>N replicas, scaled on task-queue backlog. Any worker can run any workflow because state is rebuilt by replay</td></tr>
+    <tr><th>API server</th><td>1 container; each open tab polls its workflow every 500 ms</td><td>N replicas behind a load balancer, scaled on open SSE connections. At scale: one poll per workflow, fanned out to its tabs</td></tr>
+    <tr><th>Web</th><td>nginx container serving files and proxying <code>/api</code></td><td>Static files on a CDN; a load balancer or ingress routes <code>/api</code></td></tr>
+    <tr><th>Security</th><td>Plain gRPC, no auth</td><td>mTLS or API keys to Temporal; user auth on the API</td></tr>
+    <tr><th>Deploying new code</th><td>Rebuild and restart</td><td>Versioning (<code>workflow.GetVersion</code> or Worker Versioning), so running workflows still replay with the code that started them</td></tr>
+    <tr><th>Flight lifetime</th><td>Runs forever, ContinueAsNew keeps history short</td><td>Completes at departure; its history is deleted after the namespace's retention period</td></tr>
+    <tr><th>Payment</th><td>Simulated activity</td><td>Real gateway call, same idempotency key (orderId)</td></tr>
+   </tbody>
+  </table></div>
+  <div class="qa" style="margin-top:20px">
+   <div><b>Only Temporal holds state</b><p>Web, server and worker are stateless and scale by adding copies. The database is the one part you size and back up.</p></div>
+   <div><b>Volume → file → rows</b><p>Now: a Docker volume holds <code>temporal.db</code>, whose rows are the event histories. In production that file becomes a database server.</p></div>
+   <div><b>Workflow state lives in worker memory</b><p>It is not saved after each change. A worker rebuilds it by replaying the history (ContinueAsNew input is the only snapshot), which is why workers can come and go.</p></div>
+   <div><b>Entities end with the business</b><p>A flight workflow should complete when the flight departs, not live forever.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band sea" id="whatif">
+ <div class="wrap">
+  <h2>"What would you do if…"</h2>
+  <p class="muted">Each answer points to the test that proves it. 45 Go test cases in 14 table tests, 15 end-to-end checks, and a replay of real histories.</p>
+  <div class="scroll" style="margin-top:16px"><table class="matrix">
+   <thead><tr><th>What if…</th><th>What happens</th><th>Proof</th></tr></thead>
+   <tbody>
+    <tr><th>Two users click the same seat at the same instant?</th><td>Both become Updates on the one FlightWorkflow, which runs them one at a time. The first wins; the second gets 409.</td><td>e2e: 20 orders race for one seat, exactly one wins · flight: "second claim on a seat loses"</td></tr>
+    <tr><th>A user changes seats and one new seat is taken?</th><td>The whole change is rejected and the user keeps the old seats. Never left with none.</td><td>flight: "failed replace keeps the old hold"</td></tr>
+    <tr><th>The 15 minutes run out during payment?</th><td>Pay freezes the order's clock, and the hold is pinned on the flight before any money moves.</td><td>order: "hold timer is frozen while paying" · flight: "a pinned hold outlives every sweep"</td></tr>
+    <tr><th>The user double-clicks Pay?</th><td>The second Pay fails the validator (order is PAYING): 409, no second attempt. ChargeUser is also keyed by order ID.</td><td>order: "second pay and seat changes are rejected while paying" · e2e: "a second pay is rejected"</td></tr>
+    <tr><th>The gateway hangs?</th><td>Each attempt is cut at 3 s; a timeout counts as an attempt; 3 attempts within 10 s, then PAYMENT_FAILED and seats released.</td><td>order: "gateway timeouts count as attempts"</td></tr>
+    <tr><th>The charge succeeds but booking fails?</th><td>Can't happen: the hold is pinned before charging. If the hold was already lost, the order expires before any charge.</td><td>order: "hold lost before payment charges nothing"</td></tr>
+    <tr><th>The worker crashes mid-payment?</th><td>Events are on disk. A worker replays them, and the lost activity attempt is retried. Completed steps, like a charge, are read from history, not re-run.</td><td>Live: stop the worker, pay, start it → 202 after ~14 s, CONFIRMED · Step-through "Worker crash"</td></tr>
+    <tr><th>Temporal itself restarts?</th><td>temporal.db is on the volume; workflows and timers continue.</td><td>Live: <code>docker compose restart temporal</code>, seat map identical before and after</td></tr>
+    <tr><th>An order workflow is killed by an operator?</th><td>The flight's sweep frees its hold at deadline + 2 min. A pinned hold (mid-payment) waits for a manual release.</td><td>flight: "sweep frees an abandoned hold"</td></tr>
+    <tr><th>An activity retry delivers the same update twice?</th><td>UpdateID = order + activity ID, so Temporal dedupes it, and ReplaceHold is idempotent anyway.</td><td>flight: "replace moves the hold and repeats are harmless"</td></tr>
+    <tr><th>You deploy new workflow code while orders are running?</th><td>Replay could hit different decisions. A test replays real histories; in production, wrap the change in <code>GetVersion</code>.</td><td>Replay test: removing the pin step fails it with TMPRL1100</td></tr>
+    <tr><th>A flight's history grows forever?</th><td>ContinueAsNew carries the seat map into a fresh run. In production the workflow ends at departure.</td><td>flight: "ContinuesAsNewWithState"</td></tr>
+    <tr><th>One flight gets thousands of requests a second?</th><td>One workflow handles updates one at a time, which caps a flight's throughput. Shard by cabin section, or move inventory to Postgres with a conditional UPDATE.</td><td>Design only</td></tr>
+    <tr><th>The user refreshes mid-booking?</th><td>The order keeps running and frees seats on its own, but the page loses the order ID. Fix: keep it in the URL.</td><td>Known gap</td></tr>
+   </tbody>
+  </table></div>
+  <h3 style="margin-top:22px">Run them</h3>
+<pre>make test                                 # seat rules, workflows (time-skipping), replay
+./scripts/e2e.sh                          # against the running stack
+HOLD_DURATION=1m docker compose up -d     # see expiry in a minute
+PAYMENT_FAILURE_RATE=1 docker compose up -d   # see every payment fail</pre>
+ </div>
+</section>
+
+<section class="band" id="questions">
+ <div class="wrap">
+  <h2>Questions you are likely to get</h2>
+  <div class="qa" id="qa" style="margin-top:16px"></div>
+ </div>
+</section>
+
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const orderRows = [
+ ["query","GetStatus","Returns OrderState","to the server, for GET and SSE"],
+ ["update","UpdateSeats","Validator: order open, seats not empty. Runs FlightReplaceHold, then sets SEATS_HELD and a new expiresAt","to FlightWorkflow's seats, through an activity"],
+ ["update","Pay","Validator: exactly 5 digits and SEATS_HELD. Sets PAYING and freezes the clock; returns at once","to its own main loop, which runs the payment"],
+ ["timer","Hold timer","15 minutes, restarted on every seat change. When it fires: EXPIRED, then FlightReleaseSeats","to FlightWorkflow's seats"],
+ ["loop","Payment","Pin the hold (ReplaceHold, no deadline) → ValidatePaymentCode → ChargeUser → FlightConfirmSeats → SendConfirmation. Money moves last, so nothing needs undoing","to the flight, the gateway, then the flight"]
+];
+const flightRows = [
+ ["query","GetSeatMap","Returns FlightState: every seat plus version","to the server, for the live seat map"],
+ ["update","ReplaceHold","Validator CheckHold: unknown or taken seat rejects the whole request. Handler sets this order's full seat set in one step","its own seat map"],
+ ["update","ConfirmSeats","The order's HELD seats become BOOKED. Already booked counts as success, so retries are safe","its own seat map"],
+ ["update","ReleaseSeats","The order's seats become AVAILABLE; other orders untouched","its own seat map"],
+ ["timer","Sweep","Sleeps until the next holdUntil, then frees expired holds","backstop for orders that died"],
+ ["loop","ContinueAsNew","When Temporal suggests the history is long, waits for handlers to finish and restarts with the seat map as input","a fresh, short history"]
+];
+const kinds = {query:"Query",update:"Update",timer:"Timer",loop:"Loop"};
+const rowsHtml = rs => rs.map(([k,n,d,t]) => `<div class="row"><span class="chip k-${k}">${kinds[k]}</span><div><b>${esc(n)}</b> · ${esc(d)}</div><span class="to">→ ${esc(t)}</span></div>`).join("");
+document.getElementById("orderRows").innerHTML = rowsHtml(orderRows);
+document.getElementById("flightRows").innerHTML = rowsHtml(flightRows);
+
+const acts = [
+ ["flt","FlightReplaceHold","Sends the ReplaceHold Update to the flight. Also pins the hold (no deadline) when payment starts.","Unlimited retries, business errors (seat taken) stop at once","UpdateID = order ID + activity ID, so a retry is not applied twice"],
+ ["flt","FlightConfirmSeats","Sends ConfirmSeats after the charge.","Unlimited retries","Can't lose the seats: the hold was pinned before charging"],
+ ["flt","FlightReleaseSeats","Sends ReleaseSeats on expiry or failed payment.","Unlimited retries","If it still fails, the flight's sweep frees the seats"],
+ ["","ValidatePaymentCode","Simulated gateway: waits, then declines 15% of attempts.","3 attempts · 3 s each · 500 ms apart · 10 s in total","After the last decline: PAYMENT_FAILED"],
+ ["","ChargeUser","Returns confirmation FB-xxxx derived from the order ID.","Retries until done","Same order, same code: a retry never charges twice"],
+ ["","SendConfirmation","Logs the confirmation message.","Retries until done","A failure leaves the order CONFIRMED"]
+];
+document.getElementById("acts").innerHTML = acts.map(([c,n,d,r,w]) => `<div class="act ${c}"><b>${esc(n)}</b><p>${esc(d)}</p><small>${esc(r)}</small><small>${esc(w)}</small></div>`).join("");
+
+// Lanes: 0 Browser, 1 Server, 2 Temporal, 3 Order WF, 4 Activity, 5 Flight WF
+const L = (from,to,label,say,o,f,st) => ({from,to,label,say,o:o||[],f:f||[],st:st||{}});
+const start = [
+ L(0,1,"select flight · open seat map","The browser opens the live seat map. The server starts this flight's workflow if nobody has yet (USE_EXISTING) and begins querying it every 500 ms.",[],["WorkflowExecutionStarted {seats: 120 AVAILABLE}"],{"seat 7C":"AVAILABLE"}),
+ L(0,1,"POST /api/orders","Continue on the seat step. The server looks up the fare in its catalog.",[],[],{}),
+ L(1,3,"start OrderWorkflow","Temporal saves the start event with its input, then hands the first task to a worker. The 15-minute clock starts now.",["WorkflowExecutionStarted {fare 298, hold 15m}","TimerStarted 15m"],[],{status:"CREATED",expiresAt:"10:14:00"}),
+ L(0,3,"PUT seats [7C] → Update","The server sends the UpdateSeats Update. The validator runs first; if it rejected, nothing would be written.",["UpdateAccepted UpdateSeats [7C]"],[],{}),
+ L(3,4,"FlightReplaceHold","Workflows cannot call each other, so the order schedules an activity.",["ActivityTaskScheduled FlightReplaceHold"],[],{}),
+ L(4,5,"Update ReplaceHold","The activity sends an Update to the flight. CheckHold passes, and the handler claims 7C in one step. No other request can run in between.",[],["UpdateAccepted ReplaceHold","UpdateCompleted"],{"seat 7C":"HELD · until 10:17"}),
+ L(4,3,"activity completed","The order learns the hold worked, sets SEATS_HELD, resets the clock and bumps its version.",["ActivityTaskCompleted","UpdateCompleted","TimerStarted 15m (new)"],[],{status:"SEATS_HELD",seats:"[7C]",expiresAt:"10:15:00",version:"1"}),
+ L(1,0,"SSE: update v1","The server's next query sees version 1 and pushes the snapshot. The browser starts counting down from expiresAt on its own.",[],[],{})
+];
+const pin = L(4,5,"Update ReplaceHold · pin","Before any money moves, the order re-sends its seats with no deadline. The flight's sweep can no longer free them, so booking after the charge can't fail.",["ActivityTaskCompleted FlightReplaceHold (pin)"],["UpdateAccepted ReplaceHold {holdUntil: none}","UpdateCompleted"],{"seat 7C":"HELD · pinned"});
+const scenarios = {
+ "Happy path": [...start,
+  L(0,3,"POST pay 12345 → Update","Pay validator: 5 digits and SEATS_HELD. The handler freezes the clock and returns 202 at once.",["UpdateAccepted Pay","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
+  pin,
+  L(3,4,"ValidatePaymentCode","One attempt or more, within 10 s. Retries are not separate events; only the outcome and attempt count are written.",["ActivityTaskScheduled ValidatePaymentCode","ActivityTaskCompleted (attempt 1)"],[],{}),
+  L(3,4,"ChargeUser","Returns the confirmation code. The result is stored in history, so a replay never charges again.",["ActivityTaskCompleted → FB-5EB4D8F1"],[],{}),
+  L(4,5,"Update ConfirmSeats","7C goes from HELD to BOOKED.",["ActivityTaskCompleted FlightConfirmSeats"],["UpdateAccepted ConfirmSeats","UpdateCompleted"],{"seat 7C":"BOOKED"}),
+  L(3,3,"CONFIRMED · SendConfirmation","The order closes. Its final state is the workflow result.",["ActivityTaskCompleted SendConfirmation","WorkflowExecutionCompleted {CONFIRMED}"],[],{status:"CONFIRMED",code:"FB-5EB4D8F1",version:"3"}),
+  L(1,0,"SSE: final · close","The server sees a final status, sends it and closes the stream.",[],[],{})
+ ],
+ "Hold expires": [...start,
+  L(2,3,"TimerFired (15 min)","Nobody paid. Temporal fires the saved timer even if every worker restarted in between.",["TimerFired"],[],{status:"EXPIRED",expiresAt:"",version:"2"}),
+  L(3,4,"FlightReleaseSeats","The order releases its seats before closing.",["ActivityTaskScheduled FlightReleaseSeats"],[],{}),
+  L(4,5,"Update ReleaseSeats","Only this order's seats change. 7C is free again.",["ActivityTaskCompleted","WorkflowExecutionCompleted {EXPIRED}"],["UpdateAccepted ReleaseSeats","UpdateCompleted"],{"seat 7C":"AVAILABLE"}),
+  L(1,0,"SSE: EXPIRED · close","The browser shows the expired screen.",[],[],{})
+ ],
+ "Payment fails": [...start,
+  L(0,3,"POST pay 12345 → Update","Payment starts and the clock freezes.",["UpdateAccepted Pay","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
+  pin,
+  L(3,4,"ValidatePaymentCode ×3","Declined, retry after 500 ms, declined, retry, declined. Temporal ran the retries; history records one failure with attempt 3.",["ActivityTaskScheduled ValidatePaymentCode","ActivityTaskFailed (attempt 3)"],[],{status:"PAYMENT_FAILED",version:"3"}),
+  L(4,5,"Update ReleaseSeats","Seats go back to the pool.",["ActivityTaskCompleted FlightReleaseSeats","WorkflowExecutionCompleted {PAYMENT_FAILED}"],["UpdateAccepted ReleaseSeats","UpdateCompleted"],{"seat 7C":"AVAILABLE"}),
+  L(1,0,"SSE: failed · close","The browser shows the reason from failureReason.",[],[],{})
+ ],
+ "Worker crash": [...start,
+  L(0,3,"POST pay 12345 → Update","Payment starts.",["UpdateAccepted Pay","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
+  pin,
+  L(3,4,"ValidatePaymentCode starts","The activity is scheduled; the worker picks it up.",["ActivityTaskScheduled ValidatePaymentCode"],[],{}),
+  L(4,4,"worker process dies","Memory is gone: no seat map, no order state in any process. Temporal still has every event on disk.",[],[],{status:"(gone from memory)",seats:"",version:""}),
+  L(2,3,"new worker · replay","A worker comes back, receives the history and re-runs the workflow code against it. Same events, same decisions, same state.",[],[],{status:"PAYING (rebuilt)",seats:"[7C]",version:"2"}),
+  L(2,4,"attempt timed out → retry","The lost attempt hits its 3 s limit, so Temporal schedules attempt 2, still inside the 10 s budget.",["ActivityTaskCompleted (attempt 2)"],[],{}),
+  L(4,5,"ConfirmSeats · CONFIRMED","The booking finishes as if nothing happened.",["… ChargeUser, FlightConfirmSeats","WorkflowExecutionCompleted {CONFIRMED}"],["UpdateAccepted ConfirmSeats","UpdateCompleted"],{status:"CONFIRMED","seat 7C":"BOOKED",version:"3"})
+ ]
+};
+
+let scen = "Happy path", at = 0;
+const scenEl = document.getElementById("scen");
+scenEl.innerHTML = Object.keys(scenarios).map(n => `<button type="button" data-s="${esc(n)}">${esc(n)}</button> `).join("");
+scenEl.addEventListener("click", e => { const b = e.target.closest("button"); if (b) { scen = b.dataset.s; at = 0; draw(); } });
+document.getElementById("prev").addEventListener("click", () => { at = Math.max(0, at - 1); draw(); });
+document.getElementById("next").addEventListener("click", () => { at = Math.min(scenarios[scen].length - 1, at + 1); draw(); });
+document.addEventListener("keydown", e => {
+ if (e.target.closest("input,textarea")) return;
+ if (e.key === "ArrowRight") document.getElementById("next").click();
+ if (e.key === "ArrowLeft") document.getElementById("prev").click();
+});
+
+const pos = i => (i + 0.5) / 6 * 100;
+function rowHtml(s, i) {
+ const cls = i < at ? "done" : i === at ? "now" : "todo";
+ if (s.from === s.to) {
+  return `<div class="srow ${cls}" data-i="${i}"><span class="self" style="left:${pos(s.from)}%"></span><span class="lbl" style="left:${Math.min(pos(s.from) + 16, 82)}%">${esc(s.label)}</span></div>`;
+ }
+ const a = Math.min(pos(s.from), pos(s.to)), b = Math.max(pos(s.from), pos(s.to));
+ return `<div class="srow ${cls}" data-i="${i}"><span class="arrow ${s.to > s.from ? "r" : "l"}" style="left:${a}%;width:${b - a}%"></span><span class="lbl" style="left:${(a + b) / 2}%">${esc(s.label)}</span></div>`;
+}
+document.getElementById("seq").addEventListener("click", e => { const r = e.target.closest(".srow"); if (r) { at = +r.dataset.i; draw(); } });
+
+function draw() {
+ const steps = scenarios[scen];
+ scenEl.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === scen)));
+ document.getElementById("seq").innerHTML = steps.map(rowHtml).join("");
+ document.getElementById("say").textContent = steps[at].say;
+ document.getElementById("stepno").textContent = `Step ${at + 1} of ${steps.length}`;
+ document.getElementById("prev").disabled = at === 0;
+ document.getElementById("next").disabled = at === steps.length - 1;
+ const tape = key => {
+  const out = [];
+  steps.slice(0, at + 1).forEach((s, i) => s[key].forEach(ev => out.push(`<div class="ev${i === at ? " new" : ""}">${esc(ev)}</div>`)));
+  return out.join("") || `<div class="ev"><i>nothing written yet</i></div>`;
+ };
+ document.getElementById("hOrder").innerHTML = tape("o");
+ document.getElementById("hFlight").innerHTML = tape("f");
+ const st = {}, changed = new Set(Object.keys(steps[at].st));
+ steps.slice(0, at + 1).forEach(s => Object.assign(st, s.st));
+ document.getElementById("state").innerHTML = Object.entries(st).filter(([, v]) => v !== "")
+  .map(([k, v]) => `<span>${esc(k)}</span><span class="${changed.has(k) ? "chg" : ""}">${esc(v)}</span>`).join("") || `<span>empty</span><span></span>`;
+ for (const t of ["hOrder", "hFlight"]) { const el = document.getElementById(t); el.scrollTop = el.scrollHeight; }
+}
+draw();
+
+const cols = ["Browser refresh","Server restart","Worker crash","Temporal restart","compose down → up","compose down -v"];
+const K = "kept", R = "rebuilt", X = "lost", N = "redone";
+const matrix = [
+ ["Event histories","temporal.db on the volume",[K,K,K,K,K,X]],
+ ["Visibility list","temporal.db on the volume",[K,K,K,K,K,X]],
+ ["Seat maps · orders","worker memory, from histories",[K,K,R,K,R,X]],
+ ["Running timers","saved in Temporal",[K,K,K,K,K,X]],
+ ["Payment in progress","activity attempt in Temporal",[K,K,"retried",K,"retried",X]],
+ ["Flight catalog","server memory, from code",[K,N,K,K,N,N]],
+ ["SSE stream","one per tab, in the server",[N,N,K,N,N,N]],
+ ["Wizard step · order ID","browser memory only",[X,K,K,K,K,X]],
+ ["Countdown","browser, from expiresAt",[X,K,K,K,K,X]]
+];
+const cls = v => v === K ? "kept" : v === R || v === "retried" ? "rebuilt" : v === X ? "lost" : "redone";
+document.getElementById("matrix").innerHTML =
+ `<thead><tr><th>Data · where it lives</th>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+ matrix.map(([n, w, vs]) => `<tr><th>${esc(n)}<small>${esc(w)}</small></th>${vs.map(v => `<td class="c c-${cls(v)}">${esc(v)}</td>`).join("")}</tr>`).join("") + "</tbody>";
+
+const qa = [
+ ["Where is the database?","Temporal's event store is the database. Seat inventory and orders are workflow state; their histories are the durable copy. The spec puts seat inventory under business rules implemented by Temporal."],
+ ["How do you stop double booking?","One FlightWorkflow per flight. Its update handlers never block, so Temporal runs them one at a time. CheckHold rejects a taken seat in the validator, before anything is written."],
+ ["Why go through an activity to reach the flight?","A workflow cannot send an Update to another workflow; only a client can. The activity is that client, and its UpdateID (order + activity ID) makes retries apply once."],
+ ["The worker dies mid-payment. Now what?","History already holds everything up to the activity. A new worker replays it to rebuild state; the lost attempt times out after 3 s and is retried inside the 10 s budget."],
+ ["An order workflow is terminated while holding seats?","Each held seat carries holdUntil, the order deadline plus 2 minutes. The flight's sweep frees it without anyone asking."],
+ ["How does the UI update live?","SSE. The server queries the workflow every 500 ms per open tab and pushes only when the version number changed. The browser counts down from expiresAt itself."],
+ ["What does a browser refresh lose?","Only the page's step and the order ID, which live in browser memory. The order keeps running and expires or releases on its own. Saving the order ID in the URL would fix it."],
+ ["How does it scale?","Server and worker are stateless: add replicas. One flight's updates are serial by design. In production, Temporal runs as a cluster or Temporal Cloud on Postgres or Cassandra instead of the SQLite dev server."]
+];
+document.getElementById("qa").innerHTML = qa.map(([q, a]) => `<div><b>${esc(q)}</b><p>${esc(a)}</p></div>`).join("");
+}
+</script>
+</body>
+</html>

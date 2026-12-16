@@ -1,12 +1,15 @@
 package workflows
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
 
 	"github.com/nirkr/FlyingBookingSystem/internal/activities"
@@ -16,6 +19,8 @@ import (
 const (
 	testHold = 15 * time.Minute
 	testFare = 300
+	// pinHold keys a failure for the ReplaceHold call that pins the hold at payment start.
+	pinHold = "FlightReplaceHold/pin"
 )
 
 // probe queries the order status at a point in workflow time.
@@ -41,6 +46,7 @@ func TestOrderWorkflow(t *testing.T) {
 	tests := []struct {
 		name       string
 		failing    map[string]error
+		slow       map[string]time.Duration
 		steps      []step
 		probes     []probe
 		wantStatus booking.OrderStatus
@@ -53,7 +59,7 @@ func TestOrderWorkflow(t *testing.T) {
 			probes:     []probe{{1500 * time.Millisecond, booking.OrderSeatsHeld}},
 			wantStatus: booking.OrderConfirmed,
 			wantTotal:  2 * testFare,
-			wantCalls:  map[string]int{"ValidatePaymentCode": 1, "ChargeUser": 1, "FlightConfirmSeats": 1, "SendConfirmation": 1, "FlightReleaseSeats": 0}},
+			wantCalls:  map[string]int{"FlightReplaceHold": 2, "ValidatePaymentCode": 1, "ChargeUser": 1, "FlightConfirmSeats": 1, "SendConfirmation": 1, "FlightReleaseSeats": 0}},
 
 		{name: "total follows the held seats",
 			steps:      []step{seats("1A", "1B", "2A").after(time.Second), seats("2B").after(2 * time.Second)},
@@ -96,15 +102,45 @@ func TestOrderWorkflow(t *testing.T) {
 			wantStatus: booking.OrderConfirmed,
 			wantCalls:  map[string]int{"ValidatePaymentCode": 1}},
 
-		{name: "failed seat confirmation refunds the charge",
+		{name: "hold lost before payment charges nothing",
+			failing:    map[string]error{pinHold: booking.NewSeatsTakenError([]booking.SeatID{"1A"})},
+			steps:      []step{seats("1A").after(time.Second), pay("12345").after(2 * time.Second)},
+			wantStatus: booking.OrderExpired,
+			wantCalls:  map[string]int{"ValidatePaymentCode": 0, "ChargeUser": 0, "FlightReleaseSeats": 1}},
+
+		{name: "paid order that can't book its seats is flagged, not silently refunded",
 			failing:    map[string]error{"FlightConfirmSeats": booking.NewError(booking.ErrTypeHoldExpired, "gone")},
 			steps:      []step{seats("1A").after(time.Second), pay("12345").after(2 * time.Second)},
 			wantStatus: booking.OrderPaymentFailed,
-			wantCalls:  map[string]int{"ChargeUser": 1, "RefundCharge": 1, "FlightReleaseSeats": 1}},
+			wantCalls:  map[string]int{"ChargeUser": 1, "SendConfirmation": 0, "FlightReleaseSeats": 1}},
+
+		{name: "hold timer is frozen while paying",
+			slow:       map[string]time.Duration{"ValidatePaymentCode": 2 * time.Second},
+			steps:      []step{seats("1A").after(time.Second), pay("12345").after(testHold)},
+			probes:     []probe{{time.Second + testHold, booking.OrderPaying}},
+			wantStatus: booking.OrderConfirmed,
+			wantEnd:    testHold + 2*time.Second},
+
+		{name: "second pay and seat changes are rejected while paying",
+			slow: map[string]time.Duration{"ValidatePaymentCode": 2 * time.Second},
+			steps: []step{
+				seats("1A").after(time.Second),
+				pay("12345").after(2 * time.Second),
+				pay("12345").after(3 * time.Second).rejectedWith(booking.ErrTypeInvalidState),
+				seats("1B").after(3 * time.Second).rejectedWith(booking.ErrTypeInvalidState),
+			},
+			wantStatus: booking.OrderConfirmed,
+			wantCalls:  map[string]int{"ValidatePaymentCode": 1, "ChargeUser": 1}},
+
+		{name: "gateway timeouts count as attempts and fail the order",
+			failing:    map[string]error{"ValidatePaymentCode": temporal.NewTimeoutError(enumspb.TIMEOUT_TYPE_START_TO_CLOSE, nil)},
+			steps:      []step{seats("1A").after(time.Second), pay("12345").after(2 * time.Second)},
+			wantStatus: booking.OrderPaymentFailed,
+			wantCalls:  map[string]int{"ValidatePaymentCode": paymentAttempts, "ChargeUser": 0, "FlightReleaseSeats": 1}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			env := newOrderEnv(tt.failing)
+			env := newOrderEnv(tt.failing, tt.slow)
 			results := make([]*updateResult, len(tt.steps))
 			for i, s := range tt.steps {
 				env.RegisterDelayedCallback(func() { results[i] = sendUpdate(env, s.update, s.arg) }, s.at)
@@ -136,7 +172,7 @@ func TestOrderWorkflow(t *testing.T) {
 }
 
 func TestOrderStatusQueryTracksVersion(t *testing.T) {
-	env := newOrderEnv(nil)
+	env := newOrderEnv(nil, nil)
 	env.RegisterDelayedCallback(func() { sendUpdate(env, booking.UpdateOrderSeats, []booking.SeatID{"1A"}) }, time.Second)
 	env.RegisterDelayedCallback(func() {
 		state := queryOrder(t, env)
@@ -148,12 +184,18 @@ func TestOrderStatusQueryTracksVersion(t *testing.T) {
 	require.NoError(t, env.GetWorkflowError())
 }
 
-// newOrderEnv mocks every activity as succeeding, except those listed in failing.
-func newOrderEnv(failing map[string]error) *testsuite.TestWorkflowEnvironment {
+// newOrderEnv mocks every activity as succeeding, except those listed in failing; slow ones take that long.
+func newOrderEnv(failing map[string]error, slow map[string]time.Duration) *testsuite.TestWorkflowEnvironment {
 	env := newFlightEnv()
 	env.RegisterActivity(&activities.Activities{})
-	for _, name := range []string{"FlightReplaceHold", "FlightConfirmSeats", "FlightReleaseSeats", "ValidatePaymentCode", "RefundCharge", "SendConfirmation"} {
-		env.OnActivity(name, mock.Anything, mock.Anything).Return(failing[name])
+	env.OnActivity("FlightReplaceHold", mock.Anything, mock.Anything).Return(func(_ context.Context, req booking.ReplaceHoldRequest) error {
+		if req.HoldUntil.IsZero() {
+			return failing[pinHold]
+		}
+		return failing["FlightReplaceHold"]
+	})
+	for _, name := range []string{"FlightConfirmSeats", "FlightReleaseSeats", "ValidatePaymentCode", "SendConfirmation"} {
+		env.OnActivity(name, mock.Anything, mock.Anything).Return(failing[name]).After(slow[name])
 	}
 	env.OnActivity("ChargeUser", mock.Anything, mock.Anything).Return("FB-TEST", nil)
 	return env

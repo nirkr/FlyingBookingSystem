@@ -102,8 +102,9 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 |---|---|
 | Hold timer runs out | `EXPIRED`; seats released |
 | 3 payment attempts fail (or 10s pass) | `PAYMENT_FAILED`; seats released |
-| Seats can't be confirmed after the charge | Charge refunded (saga compensation), then `PAYMENT_FAILED` |
-| Order workflow dies without releasing | `FlightWorkflow` frees the hold itself at the deadline + 2 min grace |
+| Hold ran out before payment pinned it | `EXPIRED`; nothing charged |
+| Seats can't be booked after the charge | Can't happen unless an operator removes a pinned hold; logged for a manual refund |
+| Order workflow dies without releasing | `FlightWorkflow` frees the hold itself at the deadline + 2 min grace (pinned holds wait for the order) |
 | Pay or seat change after the order ended | `409` or `410` with the reason |
 
 ## Assumptions
@@ -116,6 +117,15 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 - Flights come from a generated schedule: 12 daily routes for the next 60 days, times in UTC. There are no user accounts or auth.
 - Search is one-way over a departure date range. The total is the flight fare per held seat.
 - A flight's workflow starts the first time someone opens its seats or orders on it.
+
+## Tests
+
+| Layer | Command | Proves |
+|---|---|---|
+| Seat rules (pure functions) | `go test ./internal/booking` | Conflicts, expiry, pinned holds; input maps never change |
+| Workflows (time-skipping) | `go test ./internal/workflows` | 15-min expiry and reset, frozen timer while paying, 3 attempts, double pay, lost hold charges nothing |
+| Replay | `go test ./internal/workflows -run Replay` | Real histories from the stack still replay, so a change can't break running workflows |
+| End to end | `scripts/e2e.sh` (stack running) | 20-way race for one seat has one winner, HTTP codes, SSE, flight and order agree |
 
 ## API
 

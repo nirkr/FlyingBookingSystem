@@ -69,7 +69,7 @@ type Flight struct {
 type SeatState struct {
 	Status    SeatStatus `json:"status"`
 	OrderID   string     `json:"orderId,omitempty"`
-	HoldUntil time.Time  `json:"holdUntil,omitzero"`
+	HoldUntil time.Time  `json:"holdUntil,omitzero"` // zero while the order pays: the hold never expires
 }
 
 type SeatMap map[SeatID]SeatState

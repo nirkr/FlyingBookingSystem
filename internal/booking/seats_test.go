@@ -15,6 +15,7 @@ func testMap() SeatMap {
 		"1B": {Status: SeatHeld, OrderID: "alice", HoldUntil: now.Add(time.Minute)},
 		"1C": {Status: SeatHeld, OrderID: "carol", HoldUntil: now.Add(-time.Second)},
 		"1D": {Status: SeatBooked, OrderID: "dave"},
+		"1E": {Status: SeatHeld, OrderID: "erin"},
 	}
 }
 
@@ -31,6 +32,7 @@ func TestCheckHold(t *testing.T) {
 		{"expired hold is free", "bob", []SeatID{"1C"}, "", nil},
 		{"held by another order", "bob", []SeatID{"1A", "1B"}, ErrTypeSeatsTaken, []SeatID{"1B"}},
 		{"booked", "bob", []SeatID{"1D"}, ErrTypeSeatsTaken, []SeatID{"1D"}},
+		{"pinned hold never frees", "bob", []SeatID{"1E"}, ErrTypeSeatsTaken, []SeatID{"1E"}},
 		{"unknown seat", "bob", []SeatID{"9Z"}, ErrTypeUnknownSeat, nil},
 		{"empty", "bob", nil, ErrTypeInvalidRequest, nil},
 		{"duplicates", "bob", []SeatID{"1A", "1A"}, ErrTypeInvalidRequest, nil},
@@ -68,7 +70,7 @@ func TestSeatTransitions(t *testing.T) {
 		{"confirm books own holds", func(m SeatMap) SeatMap { out, _ := ConfirmOrder(m, "alice"); return out },
 			map[SeatID]SeatStatus{"1B": SeatBooked, "1C": SeatHeld}},
 		{"sweep frees expired holds", func(m SeatMap) SeatMap { return ReleaseExpired(m, now) },
-			map[SeatID]SeatStatus{"1B": SeatHeld, "1C": SeatAvailable, "1D": SeatBooked}},
+			map[SeatID]SeatStatus{"1B": SeatHeld, "1C": SeatAvailable, "1D": SeatBooked, "1E": SeatHeld}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

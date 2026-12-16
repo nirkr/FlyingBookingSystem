@@ -39,8 +39,11 @@ check "non 5-digit code is rejected" "$(pay "$order" 12a45)" 400
 event=$(curl -sN --max-time 2 "$BASE/api/orders/$order/events" | grep -m1 '^event:' || true)
 check "SSE pushes the order state" "$event" "event: update"
 check "valid code is accepted" "$(pay "$order" 12345)" 202
+check "a second pay is rejected" "$(pay "$order" 12345)" 409
 status=$(final_status "$order")
 check "payment finishes (CONFIRMED, or PAYMENT_FAILED at 0.3% odds)" "$([[ $status == CONFIRMED || $status == PAYMENT_FAILED ]] && echo ok || echo "$status")" ok
+want=$([[ $status == CONFIRMED ]] && echo BOOKED || echo AVAILABLE)
+check "the flight agrees: seat $free is $want" "$(curl -sf "$BASE/api/flights/$FLIGHT/seats" | jq -r --arg s "$free" '.seats[$s].status')" "$want"
 check "a finished order rejects seat changes" "$(put_seats "$order" "[\"$free\"]")" 409
 
 exit "$fails"

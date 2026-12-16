@@ -28,6 +28,11 @@ func hold(order string, until time.Duration, seats ...booking.SeatID) booking.Re
 	return booking.ReplaceHoldRequest{FlightID: testFlight.ID, OrderID: order, Seats: seats, HoldUntil: testStart.Add(until)}
 }
 
+// pinned is the request OrderWorkflow sends when payment starts: same seats, no deadline.
+func pinned(order string, seats ...booking.SeatID) booking.ReplaceHoldRequest {
+	return booking.ReplaceHoldRequest{FlightID: testFlight.ID, OrderID: order, Seats: seats}
+}
+
 func forOrder(order string) booking.FlightOrderRequest {
 	return booking.FlightOrderRequest{FlightID: testFlight.ID, OrderID: order}
 }
@@ -69,6 +74,23 @@ func TestFlightWorkflow(t *testing.T) {
 		{"sweep frees an abandoned hold", []step{
 			{time.Second, booking.UpdateReplaceHold, hold("alice", 5*time.Minute, "1A"), ""},
 		}, 6 * time.Minute, map[booking.SeatID]booking.SeatStatus{"1A": booking.SeatAvailable}},
+
+		{"an expired hold can be claimed by another order", []step{
+			{time.Second, booking.UpdateReplaceHold, hold("alice", 5*time.Minute, "1A"), ""},
+			{10 * time.Minute, booking.UpdateReplaceHold, hold("bob", time.Hour, "1A"), ""},
+		}, 11 * time.Minute, map[booking.SeatID]booking.SeatStatus{"1A": booking.SeatHeld}},
+
+		{"a pinned hold outlives every sweep and still books", []step{
+			{time.Second, booking.UpdateReplaceHold, hold("alice", 5*time.Minute, "1A"), ""},
+			{2 * time.Second, booking.UpdateReplaceHold, pinned("alice", "1A"), ""},
+			{49 * time.Hour, booking.UpdateReplaceHold, hold("bob", time.Hour, "1A"), booking.ErrTypeSeatsTaken},
+			{50 * time.Hour, booking.UpdateConfirmSeats, forOrder("alice"), ""},
+		}, 51 * time.Hour, map[booking.SeatID]booking.SeatStatus{"1A": booking.SeatBooked}},
+
+		{"release after a failed payment frees a pinned hold", []step{
+			{time.Second, booking.UpdateReplaceHold, pinned("alice", "1A", "1B"), ""},
+			{2 * time.Second, booking.UpdateReleaseSeats, forOrder("alice"), ""},
+		}, 3 * time.Second, map[booking.SeatID]booking.SeatStatus{"1A": booking.SeatAvailable, "1B": booking.SeatAvailable}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

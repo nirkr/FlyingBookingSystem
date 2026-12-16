@@ -32,11 +32,6 @@ func (a *Activities) ChargeUser(ctx context.Context, orderID string) (string, er
 	return code, nil
 }
 
-func (a *Activities) RefundCharge(ctx context.Context, orderID string) error {
-	activity.GetLogger(ctx).Info("refunded", "order", orderID, "confirmation", confirmationCode(orderID))
-	return nil
-}
-
 func (a *Activities) SendConfirmation(ctx context.Context, order booking.OrderState) error {
 	activity.GetLogger(ctx).Info("confirmation sent", "order", order.OrderID, "seats", order.Seats, "confirmation", order.ConfirmationCode)
 	return nil
