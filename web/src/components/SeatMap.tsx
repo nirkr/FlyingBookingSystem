@@ -11,9 +11,27 @@ interface Props {
 }
 
 const AISLE_AFTER = "C";
-const LEGEND = { available: "Available", selected: "Your pick", mine: "Held by you", held: "On hold", booked: "Booked" };
+const LEGEND = {
+  available: { label: "Available", hint: "Free — tap to pick" },
+  selected: { label: "Your pick", hint: "Not held until you continue" },
+  mine: { label: "Held by you", hint: "Reserved for you for 15 min" },
+  held: { label: "On hold", hint: "Reserved by another traveller, may free up" },
+  booked: { label: "Booked", hint: "Paid by another traveller" },
+};
 
 type SeatClass = keyof typeof LEGEND;
+
+const TAKEN: SeatClass[] = ["held", "booked"];
+
+// SeatIcon marks taken seats so they read without relying on colour: a clock for held, a cross for booked.
+function SeatIcon({ cls, col }: { cls: SeatClass; col: string }) {
+  if (cls === "selected" || cls === "mine") return <>{col}</>;
+  if (cls === "held") {
+    return <svg viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="5.5" /><path d="M8 5v3.2l2 1.3" /></svg>;
+  }
+  if (cls === "booked") return <svg viewBox="0 0 16 16" aria-hidden><path d="M5 5l6 6M11 5l-6 6" /></svg>;
+  return null;
+}
 
 // isPickable: free, or already held by this order.
 export function isPickable(seats: FlightState | null, id: SeatID, orderId: string | null) {
@@ -61,20 +79,30 @@ export function SeatMap({ flight, seats, orderId, selected, editable, onToggle }
   const rows = Array.from({ length: flight.rows }, (_, i) => i + 1);
   const changed = useChangedSeats(seats);
   const { wing, exit } = landmarks(flight.rows);
-  const free = seats ? Object.values(seats.seats).filter((s) => s.status === "AVAILABLE").length : null;
+  const count = (status: string) => seats ? Object.values(seats.seats).filter((s) => s.status === status).length : null;
+  const counts: Partial<Record<SeatClass, number | null>> = { available: count("AVAILABLE"), held: count("HELD"), booked: count("BOOKED") };
 
   return (
     <div className="seatmap">
-      <div className="seatmap-top">
+      <aside className="legend">
         <span className={seats ? "live on" : "live"}>
-          {free === null ? "Connecting…" : `Live · ${free} of ${rows.length * flight.columns.length} seats free`}
+          {seats ? `Live · ${counts.available} of ${rows.length * flight.columns.length} seats free` : "Connecting…"}
         </span>
-        <div className="legend">
-          {Object.entries(LEGEND).map(([cls, label]) => (
-            <span key={cls}><i className={`seat ${cls}`} />{label}</span>
-          ))}
-        </div>
-      </div>
+        {([["You can pick", ["available", "selected", "mine"]], ["Taken", TAKEN]] as const).map(([group, classes]) => (
+          <div key={group} className="legend-group">
+            <h4>{group}</h4>
+            {classes.map((cls) => (
+              <div key={cls} className="legend-item">
+                <i className={`seat ${cls}`}><SeatIcon cls={cls} col="A" /></i>
+                <div>
+                  <strong>{LEGEND[cls].label}{counts[cls] != null && <em>{counts[cls]}</em>}</strong>
+                  <span>{LEGEND[cls].hint}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </aside>
       <div className="plane">
         <div className="nose">Front</div>
         <div className="facilities"><span>Galley</span><span>WC</span></div>
@@ -89,12 +117,12 @@ export function SeatMap({ flight, seats, orderId, selected, editable, onToggle }
             {flight.columns.map((col) => {
               const id = `${row}${col}`;
               const cls = seatClass(seats, id, orderId, selected);
-              const label = `${id} · ${seatPosition(flight, id)} · ${LEGEND[cls]}`;
+              const label = `${id} · ${seatPosition(flight, id)} · ${LEGEND[cls].label}: ${LEGEND[cls].hint}`;
               return (
                 <button key={changed.has(id) ? `${id}@${seats?.version}` : id} title={label} aria-label={label}
                   className={`seat ${cls}${col === AISLE_AFTER ? " aisle" : ""}${changed.has(id) ? " flash" : ""}`}
-                  disabled={!editable || cls === "held" || cls === "booked"} onClick={() => onToggle(id)}>
-                  {cls === "selected" || cls === "mine" ? col : ""}
+                  disabled={!editable || TAKEN.includes(cls)} onClick={() => onToggle(id)}>
+                  <SeatIcon cls={cls} col={col} />
                 </button>
               );
             })}

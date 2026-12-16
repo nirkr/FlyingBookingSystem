@@ -17,6 +17,7 @@ export function SearchForm({ airports, initial, onSearch }: Props) {
   const set = (patch: Partial<SearchQuery>) => setQ((cur) => ({ ...cur, ...patch }));
   const today = isoDate(new Date());
   const valid = q.from !== q.to && q.dateFrom <= q.dateTo;
+  const stale = JSON.stringify(q) !== JSON.stringify(initial);
 
   const airportSelect = (value: string, onChange: (code: string) => void) => (
     <select value={value} onChange={(e) => onChange(e.target.value)}>
@@ -46,6 +47,7 @@ export function SearchForm({ airports, initial, onSearch }: Props) {
       </Field>
       <button type="submit" className="primary search-go" disabled={!valid}>Search flights</button>
       {q.from === q.to && <p className="form-hint">Pick two different airports.</p>}
+      {valid && stale && <p className="form-hint stale">Search to update the flights below.</p>}
     </form>
   );
 }

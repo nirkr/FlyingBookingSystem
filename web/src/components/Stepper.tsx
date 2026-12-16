@@ -1,6 +1,5 @@
 export const STEPS = [
-  { id: "search", label: "Search" },
-  { id: "results", label: "Flights" },
+  { id: "search", label: "Flight" },
   { id: "seats", label: "Seats" },
   { id: "review", label: "Review" },
   { id: "payment", label: "Payment" },

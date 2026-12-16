@@ -36,17 +36,21 @@ export function App() {
 
   const go = (next: Step) => { clearError(); setStep(next); };
   const startOver = () => { setOrderId(null); setFlight(null); go("search"); };
-  const search = (q: SearchQuery) => { setQuery(q); go("results"); };
   const selectFlight = (f: Flight) => { setFlight(f); go("seats"); };
 
   const stepView = () => {
-    if (current === "search") return <SearchForm airports={airports.data ?? []} initial={query} onSearch={search} />;
-    if (current === "results" || !flight) {
-      return <FlightList query={query} airports={airports.data ?? []} onEdit={() => go("search")} onSelect={selectFlight} />;
+    // Search and results share one screen: the form on top, the matching flights right below.
+    if (current === "search" || !flight) {
+      return (
+        <>
+          <SearchForm airports={airports.data ?? []} initial={query} onSearch={setQuery} />
+          <FlightList query={query} airports={airports.data ?? []} onSelect={selectFlight} />
+        </>
+      );
     }
     if (current === "seats") {
       return <SeatStep flight={flight} passengers={query.passengers} order={order} orderId={orderId} busy={busy} run={run}
-        onOrder={setOrderId} onBack={orderId ? undefined : () => go("results")} onNext={() => go("review")} />;
+        onOrder={setOrderId} onBack={orderId ? undefined : () => go("search")} onNext={() => go("review")} />;
     }
     if (!order) return <p className="muted center">Loading your order…</p>;
     if (isFinal(order.status)) return <Outcome order={order} flight={flight} onRestart={startOver} />;
@@ -56,7 +60,7 @@ export function App() {
     return <PayForm order={order} busy={busy} run={run} onBack={() => go("review")} />;
   };
 
-  const withSummary = flight && current !== "search" && current !== "results" && !(order && isFinal(order.status));
+  const withSummary = flight && current !== "search" && !(order && isFinal(order.status));
   return (
     <div className="app">
       <header className="topbar">

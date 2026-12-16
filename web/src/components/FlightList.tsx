@@ -8,7 +8,6 @@ import { FlightCard } from "./FlightCard";
 interface Props {
   query: SearchQuery;
   airports: Airport[];
-  onEdit: () => void;
   onSelect: (flight: Flight) => void;
 }
 
@@ -24,7 +23,7 @@ type SortKey = keyof typeof SORTS;
 
 const sortedBy = (flights: Flight[], key: SortKey) => [...flights].sort((a, b) => SORTS[key].by(a) - SORTS[key].by(b));
 
-export function FlightList({ query, airports, onEdit, onSelect }: Props) {
+export function FlightList({ query, airports, onSelect }: Props) {
   const results = useAsync(() => api.search(query), JSON.stringify(query));
   const [sort, setSort] = useState<SortKey>("cheapest");
   const city = (code: string) => airports.find((a) => a.code === code)?.city ?? code;
@@ -32,12 +31,12 @@ export function FlightList({ query, airports, onEdit, onSelect }: Props) {
 
   return (
     <div className="results">
-      <div className="search-summary">
-        <div>
-          <strong>{city(query.from)} → {city(query.to)}</strong>
-          <span className="muted"> · {day(query.dateFrom)} – {day(query.dateTo)} · {plural(query.passengers, "passenger")}</span>
-        </div>
-        <button className="ghost" onClick={onEdit}>Edit search</button>
+      <div className="results-head">
+        <h2>{city(query.from)} → {city(query.to)}</h2>
+        <span className="muted">
+          {day(query.dateFrom)} – {day(query.dateTo)} · {plural(query.passengers, "passenger")}
+          {results.data && ` · ${plural(results.data.length, "flight")}`}
+        </span>
       </div>
 
       {results.loading && <p className="muted center">Searching flights…</p>}
@@ -57,7 +56,7 @@ export function FlightList({ query, airports, onEdit, onSelect }: Props) {
               );
             })}
           </div>
-          <p className="muted small">{plural(sorted.length, "flight")} · times in UTC · price per passenger</p>
+          <p className="muted small">Times in UTC · price per passenger</p>
           <ul className="flight-list">
             {sorted.map((f) => (
               <li key={f.id}>
