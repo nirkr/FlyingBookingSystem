@@ -39,7 +39,7 @@ Example: `HOLD_DURATION=30s PAYMENT_FAILURE_RATE=1 docker compose up --build`
 
 ## Demo script
 
-The UI is a 6-step flow: **Search → Flights → Seats → Review → Payment**.
+The UI is a 5-step flow: **Search → Flights → Seats → Review → Payment**.
 
 1. Search a route and a departure date range with a passenger count. Sort the results by cheapest, fastest or earliest, then select a flight.
 2. Pick one seat per passenger and continue. The seats are held and the countdown starts in the trip summary.
@@ -47,6 +47,12 @@ The UI is a 6-step flow: **Search → Flights → Seats → Review → Payment**
 4. Open a second tab on the same flight. The first tab's seats show as taken, live.
 5. Pay with any 5 digits. The hold pauses while paying, then the confirmation code shows.
 6. Crash recovery: run `docker compose stop worker`, pay, then `docker compose start worker`. The order carries on from where it stopped.
+
+### Lab
+
+Open http://localhost:8080/#lab (or **Lab** in the top bar). Each card runs one scenario against the live stack and checks the result: happy path, 10-way seat race, change to a taken seat, bad input, double pay, declined payment, gateway timeout, hold expiry and timer reset. Each order links to its history in the Temporal UI.
+
+Sandbox payment codes, like a payment provider's test cards: `00000` declines every attempt, `99999` never answers (each attempt times out).
 
 ## Architecture
 
@@ -125,6 +131,7 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 | Seat rules (pure functions) | `go test ./internal/booking` | Conflicts, expiry, pinned holds; input maps never change |
 | Workflows (time-skipping) | `go test ./internal/workflows` | 15-min expiry and reset, frozen timer while paying, 3 attempts, double pay, lost hold charges nothing |
 | Replay | `go test ./internal/workflows -run Replay` | Real histories from the stack still replay, so a change can't break running workflows |
+| Lab | http://localhost:8080/#lab | Every scenario above, live, with links to each workflow's history |
 | End to end | `scripts/e2e.sh` (stack running) | 20-way race for one seat has one winner, HTTP codes, SSE, flight and order agree |
 
 ## API
@@ -135,7 +142,7 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 | GET | `/api/flights?from=TLV&to=LHR&dateFrom=2027-01-10&dateTo=2027-01-12` | Matching flights, `400` on a bad date |
 | GET | `/api/flights/{id}/seats` | Seat map |
 | GET | `/api/flights/{id}/seats/events` | SSE: seat map on every change |
-| POST | `/api/orders` `{"flightId"}` | `201 {"orderId"}` |
+| POST | `/api/orders` `{"flightId", "holdSeconds"?}` | `201 {"orderId"}`; `holdSeconds` shortens the hold (Lab), 5 s to the configured maximum |
 | GET | `/api/orders/{id}` | Order state |
 | GET | `/api/orders/{id}/events` | SSE: order state on every change; closes when the order is final |
 | PUT | `/api/orders/{id}/seats` `{"seats":["12A"]}` | `200`, `409` taken (with `taken` list), `400` unknown seat, `410` expired |

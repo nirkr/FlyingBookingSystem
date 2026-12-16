@@ -8,4 +8,5 @@ React 19 + Vite + TypeScript. No state library; hooks only.
 - Show the server's error message on failure (seats taken, hold expired, invalid code).
 - `npm run dev` proxies `/api` to `localhost:8081`.
 - Flow: `App.tsx` owns the step; each step is one component in `src/components`, built from `ui.tsx` primitives (`Card`, `Field`, `StepFooter`).
+- The Lab (`src/lab`, `#lab`) runs scenarios against the live API. It uses `http()` from `api.ts`, which returns the status instead of throwing.
 - User actions go through `useAction().run`; one-off loads through `useAsync`. Formatting lives in `src/format.ts`.

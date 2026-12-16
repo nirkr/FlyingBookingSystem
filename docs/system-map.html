@@ -204,7 +204,7 @@ pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;
    </aside>
   </div>
   <nav class="scroll" aria-label="Sections">
-   <a href="#workflows">Workflows</a><a href="#clocks">Two clocks</a><a href="#walk">Step through</a><a href="#saved">What is saved</a><a href="#resets">Resets</a><a href="#prod">Now vs production</a><a href="#questions">Interview questions</a>
+   <a href="#workflows">Workflows</a><a href="#clocks">Two clocks</a><a href="#walk">Simulator</a><a href="#saved">What is saved</a><a href="#resets">Resets</a><a href="#prod">Now vs production</a><a href="#questions">Interview questions</a>
   </nav>
  </div>
 </header>
@@ -331,8 +331,9 @@ pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;
 
 <section class="band" id="walk">
  <div class="wrap">
-  <h2>Step through a booking</h2>
-  <p class="muted">Pick a scenario, press Next (or →). Each step shows the call, the events written to disk, and the state in worker memory.</p>
+  <h2>Simulator</h2>
+  <p class="muted">Step through a scenario here: each step shows the call, the events written to disk, and the state in worker memory. Arrows that cross the Temporal lane go through it (gRPC); the browser only talks to the server.</p>
+  <p class="callout" style="margin-top:12px"><b>Run it for real:</b> open <code>http://localhost:8080/#lab</code> (or <b>Lab</b> in the app's top bar). Nine live scenarios with pass/fail checks and a link to each order's history in the Temporal UI: happy path, seat race, change to a taken seat, bad input, double pay, declined 3× (code <code>00000</code>), gateway hangs (code <code>99999</code>), hold expires, timer reset.</p>
   <div class="controls" role="group" aria-label="Scenario">
    <span id="scen"></span>
    <button id="prev" type="button">← Back</button>
@@ -459,18 +460,18 @@ pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;
 <section class="band" id="questions">
  <div class="wrap">
   <h2>Interview questions</h2>
-  <p class="muted">45 Go test cases, 15 end-to-end checks, and a replay of real histories. Each answer names its proof.</p>
+  <p class="muted">50 Go test cases, 15 end-to-end checks, a replay of real histories, and 9 live Lab scenarios. Each answer names its proof.</p>
   <div class="scroll" style="margin-top:16px"><table class="matrix">
    <thead><tr><th>Question</th><th>Answer</th><th>Proof</th></tr></thead>
    <tbody>
     <tr><th>Where is the database?</th><td>Temporal's event store. Seats and orders are workflow state; their histories are the saved copy.</td><td>Spec: inventory is a rule "implemented by Temporal"</td></tr>
-    <tr><th>Two users click the same seat at once?</th><td>Both are Updates to one FlightWorkflow, which runs them one at a time. First wins, second gets 409.</td><td>e2e: 20 orders race, exactly one wins</td></tr>
+    <tr><th>Two users click the same seat at once?</th><td>Both are Updates to one FlightWorkflow, which runs them one at a time. First wins, second gets 409.</td><td>Lab "Seat race" · e2e: 20 orders race, exactly one wins</td></tr>
     <tr><th>Why reach the flight through an activity?</th><td>Only a client can update a workflow. The activity is that client; its UpdateID makes retries apply once.</td><td>flight: "repeats are harmless"</td></tr>
     <tr><th>A seat change hits a taken seat?</th><td>The whole change is rejected; the user keeps the old seats.</td><td>flight: "failed replace keeps the old hold"</td></tr>
     <tr><th>Time runs out during payment?</th><td>Pay freezes the order clock and pins the hold before money moves.</td><td>order: "hold timer is frozen while paying"</td></tr>
     <tr><th>Charge succeeds but booking fails?</th><td>Can't: the hold is pinned first. If it was already lost, the order expires with no charge.</td><td>order: "hold lost before payment charges nothing"</td></tr>
-    <tr><th>User double-clicks Pay?</th><td>Second Pay fails the validator (PAYING): 409. ChargeUser is keyed by order ID anyway.</td><td>order + e2e: "a second pay is rejected"</td></tr>
-    <tr><th>Gateway hangs?</th><td>3 s per attempt, timeouts count, 3 attempts in 10 s, then PAYMENT_FAILED and seats released.</td><td>order: "gateway timeouts count as attempts"</td></tr>
+    <tr><th>User double-clicks Pay?</th><td>Second Pay fails the validator (PAYING): 409. ChargeUser is keyed by order ID anyway.</td><td>Lab "Double pay" · order + e2e tests</td></tr>
+    <tr><th>Gateway hangs?</th><td>3 s per attempt, timeouts count, 3 attempts in 10 s, then PAYMENT_FAILED and seats released.</td><td>Lab "Gateway hangs" (code 99999) · order test</td></tr>
     <tr><th>Worker crashes mid-payment?</th><td>A worker replays the history; the lost attempt is retried; finished steps are not re-run.</td><td>Live: stop worker, pay, start it → CONFIRMED</td></tr>
     <tr><th>Temporal restarts?</th><td>temporal.db is on the volume; workflows and timers carry on.</td><td>Live: restart temporal, same seat map</td></tr>
     <tr><th>An operator kills an order?</th><td>The flight's sweep frees its seats at holdUntil. A pinned hold needs a manual release.</td><td>flight: "sweep frees an abandoned hold"</td></tr>
@@ -516,23 +517,42 @@ const L = (from,to,label,say,o,f,st) => ({from,to,label,say,o:o||[],f:f||[],st:s
 const start = [
  L(0,1,"select flight · open seat map","The browser opens the live seat map. The server starts this flight's workflow if nobody has yet (USE_EXISTING) and begins querying it every 500 ms.",[],["WorkflowExecutionStarted {seats: 120 AVAILABLE}"],{"seat 7C":"AVAILABLE"}),
  L(0,1,"POST /api/orders","Continue on the seat step. The server looks up the fare in its catalog.",[],[],{}),
- L(1,3,"start OrderWorkflow","Temporal saves the start event with its input, then hands the first task to a worker. The 15-minute clock starts now.",["WorkflowExecutionStarted {fare 298, hold 15m}","TimerStarted 15m"],[],{status:"CREATED",expiresAt:"10:14:00"}),
- L(0,3,"PUT seats [7C] → Update","The server sends the UpdateSeats Update. The validator runs first; if it rejected, nothing would be written.",["UpdateAccepted UpdateSeats [7C]"],[],{}),
+ L(1,3,"StartWorkflow (via Temporal)","Temporal saves the start event with its input, then hands the first task to a worker. The 15-minute clock starts now.",["WorkflowExecutionStarted {fare 298, hold 15m}","TimerStarted 15m"],[],{status:"CREATED",expiresAt:"10:14:00"}),
+ L(0,1,"PUT /api/orders/…/seats [7C]","The browser only ever talks to the Go server, through nginx.",[],[],{}),
+ L(1,3,"Update UpdateSeats (via Temporal)","The server sends the Update over gRPC; Temporal hands it to the worker running this order. The validator runs first; a rejection writes nothing.",["UpdateAccepted UpdateSeats [7C]"],[],{}),
  L(3,4,"FlightReplaceHold","Workflows cannot call each other, so the order schedules an activity.",["ActivityTaskScheduled FlightReplaceHold"],[],{}),
  L(4,5,"Update ReplaceHold","The activity sends an Update to the flight. CheckHold passes, and the handler claims 7C in one step. No other request can run in between.",[],["UpdateAccepted ReplaceHold","UpdateCompleted"],{"seat 7C":"HELD · until 10:17"}),
  L(4,3,"activity completed","The order learns the hold worked, sets SEATS_HELD, resets the clock and bumps its version.",["ActivityTaskCompleted","UpdateCompleted","TimerStarted 15m (new)"],[],{status:"SEATS_HELD",seats:"[7C]",expiresAt:"10:15:00",version:"1"}),
  L(1,0,"SSE: update v1","The server's next query sees version 1 and pushes the snapshot. The browser starts counting down from expiresAt on its own.",[],[],{})
 ];
+const payHttp = L(0,1,"POST /api/orders/…/pay 12345","The browser sends the code to the server.",[],[],{});
 const pin = L(4,5,"Update ReplaceHold · pin","Before any money moves, the order re-sends its seats with no deadline. The flight's sweep can no longer free them, so booking after the charge can't fail.",["ActivityTaskCompleted FlightReplaceHold (pin)"],["UpdateAccepted ReplaceHold {holdUntil: none}","UpdateCompleted"],{"seat 7C":"HELD · pinned"});
 const scenarios = {
  "Happy path": [...start,
-  L(0,3,"POST pay 12345 → Update","Pay validator: 5 digits and SEATS_HELD. The handler freezes the clock and returns 202 at once.",["UpdateAccepted Pay","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
+  payHttp,
+  L(1,3,"Update Pay (via Temporal)","Pay validator: 5 digits and SEATS_HELD. The handler freezes the clock and returns 202 at once.",["UpdateAccepted Pay","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
   pin,
   L(3,4,"ValidatePaymentCode","One attempt or more, within 10 s. Retries are not separate events; only the outcome and attempt count are written.",["ActivityTaskScheduled ValidatePaymentCode","ActivityTaskCompleted (attempt 1)"],[],{}),
   L(3,4,"ChargeUser","Returns the confirmation code. The result is stored in history, so a replay never charges again.",["ActivityTaskCompleted → FB-5EB4D8F1"],[],{}),
   L(4,5,"Update ConfirmSeats","7C goes from HELD to BOOKED.",["ActivityTaskCompleted FlightConfirmSeats"],["UpdateAccepted ConfirmSeats","UpdateCompleted"],{"seat 7C":"BOOKED"}),
   L(3,3,"CONFIRMED · SendConfirmation","The order closes. Its final state is the workflow result.",["ActivityTaskCompleted SendConfirmation","WorkflowExecutionCompleted {CONFIRMED}"],[],{status:"CONFIRMED",code:"FB-5EB4D8F1",version:"3"}),
   L(1,0,"SSE: final · close","The server sees a final status, sends it and closes the stream.",[],[],{})
+ ],
+ "Seat race": [
+  L(0,1,"two browsers PUT seats [7C]","Alice and Bob click 7C at the same moment. The server sends one Update to each order.",[],[],{}),
+  L(1,3,"Update UpdateSeats ×2 (via Temporal)","Each order is its own workflow, so both updates are accepted by their orders.",["UpdateAccepted UpdateSeats [7C] (each order)"],[],{}),
+  L(3,4,"FlightReplaceHold ×2","Both orders schedule the activity, which updates the one FlightWorkflow for this flight.",["ActivityTaskScheduled FlightReplaceHold"],[],{}),
+  L(4,5,"ReplaceHold · Alice first","Temporal runs one flight's updates one at a time. Alice's validator passes and 7C becomes hers in one step.",[],["UpdateAccepted ReplaceHold alice","UpdateCompleted"],{"seat 7C":"HELD · alice"}),
+  L(4,5,"ReplaceHold · Bob rejected","Bob's validator now sees 7C held by Alice. A rejected update writes nothing to the flight.",[],[],{}),
+  L(4,3,"Bob: SeatsTaken [7C]","A business error, so no retry. Bob's order keeps what it had.",["ActivityTaskFailed SeatsTaken [7C] (Bob)"],[],{"Bob's order":"CREATED"}),
+  L(1,0,"409 seats already taken","Bob sees the error and picks again; Alice sees her countdown.",[],[],{})
+ ],
+ "Double pay": [...start,
+  L(0,1,"POST pay ×2","Two clicks send two Pay requests at once.",[],[],{}),
+  L(1,3,"Update Pay ×2 (via Temporal)","Both reach the order, one at a time. The first passes and sets PAYING; the second's validator sees PAYING and rejects it with 409. Nothing is written for the rejected one.",["UpdateAccepted Pay (first only)","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
+  pin,
+  L(3,4,"ValidatePaymentCode · ChargeUser","One payment runs. ChargeUser is keyed by the order ID, so even a retry can't charge twice.",["ActivityTaskCompleted ValidatePaymentCode","ActivityTaskCompleted → FB-5EB4D8F1"],[],{}),
+  L(4,5,"Update ConfirmSeats","7C is booked once.",["ActivityTaskCompleted FlightConfirmSeats","WorkflowExecutionCompleted {CONFIRMED}"],["UpdateAccepted ConfirmSeats","UpdateCompleted"],{status:"CONFIRMED","seat 7C":"BOOKED",version:"3"})
  ],
  "Hold expires": [...start,
   L(2,3,"TimerFired (15 min)","Nobody paid. Temporal fires the saved timer even if every worker restarted in between.",["TimerFired"],[],{status:"EXPIRED",expiresAt:"",version:"2"}),
@@ -541,14 +561,16 @@ const scenarios = {
   L(1,0,"SSE: EXPIRED · close","The browser shows the expired screen.",[],[],{})
  ],
  "Payment fails": [...start,
-  L(0,3,"POST pay 12345 → Update","Payment starts and the clock freezes.",["UpdateAccepted Pay","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
+  payHttp,
+  L(1,3,"Update Pay (via Temporal)","Payment starts and the clock freezes.",["UpdateAccepted Pay","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
   pin,
   L(3,4,"ValidatePaymentCode ×3","Declined, retry after 500 ms, declined, retry, declined. Temporal ran the retries; history records one failure with attempt 3.",["ActivityTaskScheduled ValidatePaymentCode","ActivityTaskFailed (attempt 3)"],[],{status:"PAYMENT_FAILED",version:"3"}),
   L(4,5,"Update ReleaseSeats","Seats go back to the pool.",["ActivityTaskCompleted FlightReleaseSeats","WorkflowExecutionCompleted {PAYMENT_FAILED}"],["UpdateAccepted ReleaseSeats","UpdateCompleted"],{"seat 7C":"AVAILABLE"}),
   L(1,0,"SSE: failed · close","The browser shows the reason from failureReason.",[],[],{})
  ],
  "Worker crash": [...start,
-  L(0,3,"POST pay 12345 → Update","Payment starts.",["UpdateAccepted Pay","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
+  payHttp,
+  L(1,3,"Update Pay (via Temporal)","Payment starts.",["UpdateAccepted Pay","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
   pin,
   L(3,4,"ValidatePaymentCode starts","The activity is scheduled; the worker picks it up.",["ActivityTaskScheduled ValidatePaymentCode"],[],{}),
   L(4,4,"worker process dies","Memory is gone: no seat map, no order state in any process. Temporal still has every event on disk.",[],[],{status:"(gone from memory)",seats:"",version:""}),

@@ -1,4 +1,4 @@
-import type { Airport, ApiError, Flight, OrderState, SearchQuery, SeatID } from "./types";
+import type { Airport, ApiError, Flight, FlightState, OrderState, SearchQuery, SeatID } from "./types";
 
 export class RequestError extends Error {
   constructor(readonly body: ApiError, readonly status: number) {
@@ -6,23 +6,31 @@ export class RequestError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json" } });
-  const body = await res.json();
-  if (!res.ok) throw new RequestError(body as ApiError, res.status);
-  return body as T;
+// http never throws on a status, so callers like the Lab can check 409s; request throws for app code.
+export async function http<T>(method: string, path: string, body?: unknown): Promise<{ status: number; body: T }> {
+  const res = await fetch(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
 }
 
-const send = <T>(method: string, path: string, body: unknown) =>
-  request<T>(path, { method, body: JSON.stringify(body) });
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await http<T | ApiError>(method, path, body);
+  if (res.status >= 400) throw new RequestError(res.body as ApiError, res.status);
+  return res.body as T;
+}
 
 export const api = {
-  airports: () => request<Airport[]>("/api/airports"),
+  airports: () => request<Airport[]>("GET", "/api/airports"),
   search: ({ from, to, dateFrom, dateTo }: SearchQuery) =>
-    request<Flight[]>(`/api/flights?${new URLSearchParams({ from, to, dateFrom, dateTo })}`),
-  createOrder: (flightId: string) => send<{ orderId: string }>("POST", "/api/orders", { flightId }),
-  holdSeats: (orderId: string, seats: SeatID[]) => send<OrderState>("PUT", `/api/orders/${orderId}/seats`, { seats }),
-  pay: (orderId: string, code: string) => send<OrderState>("POST", `/api/orders/${orderId}/pay`, { code }),
+    request<Flight[]>("GET", `/api/flights?${new URLSearchParams({ from, to, dateFrom, dateTo })}`),
+  seatMap: (flightId: string) => request<FlightState>("GET", `/api/flights/${flightId}/seats`),
+  order: (orderId: string) => request<OrderState>("GET", `/api/orders/${orderId}`),
+  createOrder: (flightId: string) => request<{ orderId: string }>("POST", "/api/orders", { flightId }),
+  holdSeats: (orderId: string, seats: SeatID[]) => request<OrderState>("PUT", `/api/orders/${orderId}/seats`, { seats }),
+  pay: (orderId: string, code: string) => request<OrderState>("POST", `/api/orders/${orderId}/pay`, { code }),
   seatEventsUrl: (flightId: string) => `/api/flights/${flightId}/seats/events`,
   orderEventsUrl: (orderId: string) => `/api/orders/${orderId}/events`,
 };

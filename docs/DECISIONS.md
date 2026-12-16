@@ -25,3 +25,4 @@ Each entry: the decision and why. Newest last.
 | 19 | No baggage step; the order total is fare × held seats, computed in the workflow. | Baggage isn't in the spec; the server, not the browser, owns the total. |
 | 20 | The UI is a step wizard; the server keeps the order state, and the browser keeps only the search and the current step. | Refreshing loses the step but not the booking; every step reads the live order over SSE. |
 | 21 | Real histories from the stack are kept in `internal/workflows/testdata` and replayed in tests. | A code change that would break running workflows fails `make test`, not production. |
+| 22 | A Lab page in the app runs scenarios against the live stack; sandbox codes `00000`/`99999` force a decline or a hang; orders may ask for a shorter hold. | Every failure path can be shown live in seconds, without changing env vars or waiting 15 minutes. |

@@ -14,17 +14,19 @@ import (
 func TestValidatePaymentCode(t *testing.T) {
 	tests := []struct {
 		name    string
+		code    string
 		roll    float64
 		wantErr bool
 	}{
-		{"approved above the failure rate", 0.15, false},
-		{"declined below the failure rate", 0.14, true},
+		{"approved above the failure rate", "12345", 0.15, false},
+		{"declined below the failure rate", "12345", 0.14, true},
+		{"sandbox code always declines", CodeAlwaysDeclined, 0.99, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			env := (&testsuite.WorkflowTestSuite{}).NewTestActivityEnvironment()
 			env.RegisterActivity(&Activities{FailureRate: 0.15, Roll: func() float64 { return tt.roll }})
-			_, err := env.ExecuteActivity((&Activities{}).ValidatePaymentCode, booking.PaymentRequest{OrderID: "o1", Code: "12345"})
+			_, err := env.ExecuteActivity((&Activities{}).ValidatePaymentCode, booking.PaymentRequest{OrderID: "o1", Code: tt.code})
 			require.Equal(t, tt.wantErr, err != nil, err)
 		})
 	}

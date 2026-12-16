@@ -62,7 +62,8 @@ func (s *Server) ensureFlight(ctx context.Context, id string) (booking.Flight, e
 }
 
 type createOrderRequest struct {
-	FlightID string `json:"flightId"`
+	FlightID    string `json:"flightId"`
+	HoldSeconds int    `json:"holdSeconds,omitempty"` // Lab only: a shorter hold, never longer than the configured one
 }
 
 type createOrderResponse struct {
@@ -122,10 +123,18 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	in := booking.OrderInput{OrderID: uuid.NewString(), FlightID: flight.ID, Fare: flight.Price, HoldDuration: s.hold}
+	in := booking.OrderInput{OrderID: uuid.NewString(), FlightID: flight.ID, Fare: flight.Price, HoldDuration: s.holdFor(req.HoldSeconds)}
 	opts := client.StartWorkflowOptions{ID: booking.OrderWorkflowID(in.OrderID), TaskQueue: booking.TaskQueue}
 	_, err = s.temporal.ExecuteWorkflow(r.Context(), opts, workflows.OrderWorkflow, in)
 	respond(w, http.StatusCreated, createOrderResponse{OrderID: in.OrderID}, err)
+}
+
+// holdFor returns the requested hold, clamped to 5 s and the configured maximum.
+func (s *Server) holdFor(seconds int) time.Duration {
+	if seconds <= 0 {
+		return s.hold
+	}
+	return min(max(time.Duration(seconds)*time.Second, 5*time.Second), s.hold)
 }
 
 func (s *Server) getOrder(w http.ResponseWriter, r *http.Request) {

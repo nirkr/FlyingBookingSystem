@@ -9,10 +9,12 @@ import { SearchForm } from "./components/SearchForm";
 import { SeatStep } from "./components/SeatStep";
 import { Stepper, type Step } from "./components/Stepper";
 import { addDays, isoDate } from "./format";
+import { Lab } from "./lab/Lab";
 import { isEditable, isFinal, type Flight, type OrderState, type SearchQuery } from "./types";
 import { useAction } from "./useAction";
 import { useAsync } from "./useAsync";
 import { useEventStream } from "./useEventStream";
+import { useHash } from "./useHash";
 
 const tomorrow = addDays(isoDate(new Date()), 1);
 const initialQuery: SearchQuery = { from: "TLV", to: "LHR", dateFrom: tomorrow, dateTo: addDays(tomorrow, 3), passengers: 1 };
@@ -24,6 +26,7 @@ export function App() {
   const [orderId, setOrderId] = useState<string | null>(null);
   const { busy, error, run, clearError } = useAction();
   const airports = useAsync(api.airports, "airports");
+  const lab = useHash() === "#lab";
   const orderStream = useEventStream<OrderState>(orderId ? api.orderEventsUrl(orderId) : null, (o) => isFinal(o.status));
 
   const order = orderStream.data;
@@ -59,16 +62,18 @@ export function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <button className="brand" onClick={open ? startOver : undefined}>✈ SkyHold</button>
-          <Stepper current={current} earliest={orderId ? "seats" : "search"} locked={!open || busy} onSelect={go} />
+          {!lab && <Stepper current={current} earliest={orderId ? "seats" : "search"} locked={!open || busy} onSelect={go} />}
+          <a className="toplink" href={lab ? "#" : "#lab"}>{lab ? "← Book a flight" : "Lab"}</a>
         </div>
       </header>
-      {current === "search" && (
+      {lab && <main className="page"><Lab /></main>}
+      {!lab && current === "search" && (
         <div className="hero">
           <h1>Find your next flight</h1>
           <p>Live seat maps · 15-minute seat holds · instant confirmation</p>
         </div>
       )}
-      <main className={withSummary ? "page with-summary" : "page"}>
+      {!lab && <main className={withSummary ? "page with-summary" : "page"}>
         <div className="stack">
           {[error, airports.error, orderStream.error].filter(Boolean).map((e) => (
             <div key={e} className="error" onClick={clearError}>{e}</div>
@@ -79,7 +84,7 @@ export function App() {
           <OrderPanel flight={flight} passengers={query.passengers} order={order}
             onStartOver={open ? startOver : undefined} />
         )}
-      </main>
+      </main>}
     </div>
   );
 }
