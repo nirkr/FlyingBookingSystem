@@ -51,22 +51,22 @@ func TestBusinessError(t *testing.T) {
 		in            error
 		wantType      string
 		wantRetryable bool
+		wantTaken     []booking.SeatID
 	}{
-		{"seats taken keeps the seat list", booking.NewSeatsTakenError([]booking.SeatID{"1A"}), booking.ErrTypeSeatsTaken, false},
-		{"other flight answers stay typed", booking.NewError(booking.ErrTypeHoldExpired, "gone"), booking.ErrTypeHoldExpired, false},
-		{"transport errors are retried", errors.New("connection refused"), "", true},
+		{"seats taken keeps the seat list", booking.NewSeatsTakenError([]booking.SeatID{"1A"}), booking.ErrTypeSeatsTaken, false, []booking.SeatID{"1A"}},
+		{"other flight answers stay typed", booking.NewError(booking.ErrTypeHoldExpired, "gone"), booking.ErrTypeHoldExpired, false, nil},
+		{"transport errors are retried", errors.New("connection refused"), "", true, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := businessError(tt.in)
 			errType, _ := booking.ErrorType(err)
 			require.Equal(t, tt.wantType, errType)
-			var appErr *temporal.ApplicationError
-			require.Equal(t, tt.wantRetryable, !errors.As(err, &appErr) || !appErr.NonRetryable())
+			appErr, isApp := errors.AsType[*temporal.ApplicationError](err)
+			require.Equal(t, tt.wantRetryable, !isApp || !appErr.NonRetryable())
+			taken, _ := booking.TakenSeats(err)
+			require.Equal(t, tt.wantTaken, taken)
 		})
 	}
-	taken, ok := booking.TakenSeats(businessError(booking.NewSeatsTakenError([]booking.SeatID{"1A"})))
-	require.True(t, ok)
-	require.Equal(t, []booking.SeatID{"1A"}, taken)
 	require.NoError(t, businessError(nil))
 }

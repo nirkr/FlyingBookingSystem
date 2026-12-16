@@ -18,15 +18,15 @@ type Config struct {
 
 // LoadConfig reads the environment, falling back to the spec's defaults.
 func LoadConfig() (Config, error) {
-	hold, err := envDuration("HOLD_DURATION", 15*time.Minute)
+	hold, err := envParse("HOLD_DURATION", 15*time.Minute, time.ParseDuration)
 	if err != nil {
 		return Config{}, err
 	}
-	latency, err := envDuration("PAYMENT_LATENCY", time.Second)
+	latency, err := envParse("PAYMENT_LATENCY", time.Second, time.ParseDuration)
 	if err != nil {
 		return Config{}, err
 	}
-	rate, err := envFloat("PAYMENT_FAILURE_RATE", 0.15)
+	rate, err := envParse("PAYMENT_FAILURE_RATE", 0.15, parseFloat)
 	if err != nil {
 		return Config{}, err
 	}
@@ -46,26 +46,17 @@ func envString(key, fallback string) string {
 	return fallback
 }
 
-func envDuration(key string, fallback time.Duration) (time.Duration, error) {
+// envParse parses key with parse, or returns fallback when it is unset.
+func envParse[T any](key string, fallback T, parse func(string) (T, error)) (T, error) {
 	v := envString(key, "")
 	if v == "" {
 		return fallback, nil
 	}
-	d, err := time.ParseDuration(v)
+	out, err := parse(v)
 	if err != nil {
-		return 0, fmt.Errorf("%s: %w", key, err)
+		return out, fmt.Errorf("%s: %w", key, err)
 	}
-	return d, nil
+	return out, nil
 }
 
-func envFloat(key string, fallback float64) (float64, error) {
-	v := envString(key, "")
-	if v == "" {
-		return fallback, nil
-	}
-	f, err := strconv.ParseFloat(v, 64)
-	if err != nil {
-		return 0, fmt.Errorf("%s: %w", key, err)
-	}
-	return f, nil
-}
+func parseFloat(s string) (float64, error) { return strconv.ParseFloat(s, 64) }

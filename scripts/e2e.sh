@@ -3,7 +3,8 @@
 set -euo pipefail
 BASE=${BASE:-http://localhost:8080}
 TODAY=$(date -u +%F)
-FLIGHT=${FLIGHT:-$(curl -sf "$BASE/api/flights?from=TLV&to=LHR&dateFrom=$TODAY&dateTo=$TODAY" | jq -r '.[0].id')}
+SEARCH="$BASE/api/flights?from=TLV&to=LHR&dateFrom=$TODAY&dateTo=$TODAY"
+FLIGHT=${FLIGHT:-$(curl -sf "$SEARCH" | jq -r '.[0].id')}
 RACERS=${RACERS:-20}
 fails=0
 
@@ -22,7 +23,7 @@ final_status() {
 export BASE FLIGHT
 export -f new_order put_seats
 
-check "search finds today's TLV→LHR flights" "$(curl -sf "$BASE/api/flights?from=TLV&to=LHR&dateFrom=$TODAY&dateTo=$TODAY" | jq length)" 2
+check "search finds today's TLV→LHR flights" "$(curl -sf "$SEARCH" | jq length)" 2
 check "search rejects a bad date" "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/flights?from=TLV&to=LHR&dateFrom=soon&dateTo=$TODAY")" 400
 
 read -r seat free < <(curl -sf "$BASE/api/flights/$FLIGHT/seats" | jq -r '[.seats | to_entries[] | select(.value.status == "AVAILABLE") | .key] | .[0:2] | join(" ")')
@@ -30,7 +31,7 @@ wins=$(seq "$RACERS" | xargs -P "$RACERS" -I{} bash -c "put_seats \$(new_order) 
 check "$RACERS orders race for seat $seat, exactly one wins" "$wins" 1
 
 order=$(new_order)
-check "invalid code is rejected before seats" "$(pay "$order" 12345)" 409
+check "pay before picking seats is rejected" "$(pay "$order" 12345)" 409
 check "unknown seat is rejected" "$(put_seats "$order" '["99Z"]')" 400
 check "taken seat is rejected" "$(put_seats "$order" "[\"$seat\"]")" 409
 check "free seat is held" "$(put_seats "$order" "[\"$free\"]")" 200

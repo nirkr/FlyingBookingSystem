@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net"
 	"net/http"
@@ -32,9 +31,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	dialCtx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	c, err := platform.DialTemporal(dialCtx, cfg.TemporalHostPort)
+	c, err := platform.DialTemporal(ctx, cfg.TemporalHostPort)
 	if err != nil {
 		return err
 	}
@@ -48,20 +45,17 @@ func run() error {
 		ReadHeaderTimeout: 5 * time.Second,
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
-	go shutdownOnDone(ctx, httpServer)
-
+	served := make(chan error, 1)
+	go func() { served <- httpServer.ListenAndServe() }()
 	slog.Info("server listening", "addr", cfg.HTTPAddr, "hold", cfg.HoldDuration)
-	if err := httpServer.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		return err
-	}
-	return nil
-}
 
-func shutdownOnDone(ctx context.Context, s *http.Server) {
-	<-ctx.Done()
+	select {
+	case err := <-served:
+		return err
+	case <-ctx.Done():
+	}
+	// ListenAndServe returns as soon as Shutdown starts, so wait on Shutdown to let requests drain.
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := s.Shutdown(shutdownCtx); err != nil {
-		slog.Error("shutdown", "error", err)
-	}
+	return httpServer.Shutdown(shutdownCtx)
 }

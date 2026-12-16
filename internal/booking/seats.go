@@ -46,33 +46,29 @@ func ApplyHold(m SeatMap, orderID string, requested []SeatID, holdUntil time.Tim
 
 // ReleaseOrder frees the seats orderID holds; booked seats stay booked.
 func ReleaseOrder(m SeatMap, orderID string) SeatMap {
-	return mapSeats(m, func(s SeatState) bool { return s.Status == SeatHeld && s.OrderID == orderID }, func(SeatState) SeatState {
-		return SeatState{Status: SeatAvailable}
-	})
+	return mapSeats(m, heldBy(orderID), free)
 }
 
 // ConfirmOrder books the seats orderID holds and returns how many it booked.
 func ConfirmOrder(m SeatMap, orderID string) (SeatMap, int) {
-	held := func(s SeatState) bool { return s.Status == SeatHeld && s.OrderID == orderID }
+	held := heldBy(orderID)
 	out := mapSeats(m, held, func(s SeatState) SeatState { return SeatState{Status: SeatBooked, OrderID: s.OrderID} })
 	return out, countSeats(m, held)
 }
 
 // HasBooking reports whether orderID already has booked seats.
 func HasBooking(m SeatMap, orderID string) bool {
-	return countSeats(m, func(s SeatState) bool { return s.Status == SeatBooked && s.OrderID == orderID }) > 0
+	return anySeat(m, func(s SeatState) bool { return s.Status == SeatBooked && s.OrderID == orderID })
 }
 
 // ReleaseExpired frees every hold whose deadline has passed.
 func ReleaseExpired(m SeatMap, now time.Time) SeatMap {
-	return mapSeats(m, func(s SeatState) bool { return isExpired(s, now) }, func(SeatState) SeatState {
-		return SeatState{Status: SeatAvailable}
-	})
+	return mapSeats(m, func(s SeatState) bool { return isExpired(s, now) }, free)
 }
 
 // HasExpired reports whether any hold has passed its deadline.
 func HasExpired(m SeatMap, now time.Time) bool {
-	return countSeats(m, func(s SeatState) bool { return isExpired(s, now) }) > 0
+	return anySeat(m, func(s SeatState) bool { return isExpired(s, now) })
 }
 
 // NextExpiry returns the earliest hold deadline, if any seat is held.
@@ -85,6 +81,12 @@ func NextExpiry(m SeatMap) (time.Time, bool) {
 	}
 	return next, !next.IsZero()
 }
+
+func heldBy(orderID string) func(SeatState) bool {
+	return func(s SeatState) bool { return s.Status == SeatHeld && s.OrderID == orderID }
+}
+
+func free(SeatState) SeatState { return SeatState{Status: SeatAvailable} }
 
 func isFreeFor(s SeatState, orderID string, now time.Time) bool {
 	return s.Status == SeatAvailable || (s.Status == SeatHeld && (s.OrderID == orderID || isExpired(s, now)))
@@ -103,6 +105,15 @@ func mapSeats(m SeatMap, match func(SeatState) bool, change func(SeatState) Seat
 		}
 	}
 	return out
+}
+
+func anySeat(m SeatMap, match func(SeatState) bool) bool {
+	for _, s := range m {
+		if match(s) {
+			return true
+		}
+	}
+	return false
 }
 
 func countSeats(m SeatMap, match func(SeatState) bool) int {

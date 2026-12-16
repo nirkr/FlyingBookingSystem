@@ -115,8 +115,7 @@ func (o *order) updateSeats(ctx workflow.Context, seats []booking.SeatID) (booki
 	defer func() { o.seatUpdates-- }()
 
 	expiresAt := workflow.Now(ctx).Add(o.hold)
-	req := booking.ReplaceHoldRequest{FlightID: o.state.FlightID, OrderID: o.state.OrderID, Seats: seats, HoldUntil: expiresAt.Add(holdGrace)}
-	if err := workflow.ExecuteActivity(flightCtx(ctx), act.FlightReplaceHold, req).Get(ctx, nil); err != nil {
+	if err := workflow.ExecuteActivity(flightCtx(ctx), act.FlightReplaceHold, o.holdRequest(seats, expiresAt.Add(holdGrace))).Get(ctx, nil); err != nil {
 		return o.state, businessOr(err)
 	}
 	o.change(func(s *booking.OrderState) {
@@ -190,8 +189,7 @@ func (o *order) pay(ctx workflow.Context) {
 
 // pinHold removes the hold's deadline so the seats can't be lost while payment runs.
 func (o *order) pinHold(ctx workflow.Context) error {
-	req := booking.ReplaceHoldRequest{FlightID: o.state.FlightID, OrderID: o.state.OrderID, Seats: o.state.Seats}
-	return workflow.ExecuteActivity(flightCtx(ctx), act.FlightReplaceHold, req).Get(ctx, nil)
+	return workflow.ExecuteActivity(flightCtx(ctx), act.FlightReplaceHold, o.holdRequest(o.state.Seats, time.Time{})).Get(ctx, nil)
 }
 
 // fail ends the order and releases its seats; FlightWorkflow's own sweep is the backstop if the release fails.
@@ -207,6 +205,11 @@ func (o *order) change(apply func(*booking.OrderState)) {
 	apply(&o.state)
 	o.state.Total = o.state.Fare * len(o.state.Seats)
 	o.state.Version++
+}
+
+// holdRequest asks the flight to hold seats for this order until holdUntil; zero pins the hold.
+func (o *order) holdRequest(seats []booking.SeatID, holdUntil time.Time) booking.ReplaceHoldRequest {
+	return booking.ReplaceHoldRequest{FlightID: o.state.FlightID, OrderID: o.state.OrderID, Seats: seats, HoldUntil: holdUntil}
 }
 
 func (o *order) flightOrder() booking.FlightOrderRequest {

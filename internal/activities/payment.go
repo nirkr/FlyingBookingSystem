@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"strings"
 	"time"
 
 	"go.temporal.io/sdk/activity"
@@ -49,7 +48,7 @@ func (a *Activities) SendConfirmation(ctx context.Context, order booking.OrderSt
 
 func confirmationCode(orderID string) string {
 	sum := sha256.Sum256([]byte(orderID))
-	return "FB-" + strings.ToUpper(fmt.Sprintf("%x", sum[:4]))
+	return fmt.Sprintf("FB-%X", sum[:4])
 }
 
 func sleep(ctx context.Context, d time.Duration) error {

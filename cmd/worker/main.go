@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"go.temporal.io/sdk/worker"
 
@@ -32,9 +31,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	dialCtx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	c, err := platform.DialTemporal(dialCtx, cfg.TemporalHostPort)
+	c, err := platform.DialTemporal(ctx, cfg.TemporalHostPort)
 	if err != nil {
 		return err
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -21,7 +22,7 @@ type snapshot[T any] struct {
 	final   bool
 }
 
-// streamSSE keeps retrying through transient errors (e.g. no worker to answer the query) and sends an "update" event whenever the fetched version changes, until the state is final or the client leaves.
+// streamSSE sends an "update" event on each version change, retrying transient errors, until the state is final or the client leaves.
 func streamSSE[T any](w http.ResponseWriter, r *http.Request, fetch func(context.Context) (snapshot[T], error)) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -75,15 +76,16 @@ func writeEvent(w http.ResponseWriter, flusher http.Flusher, event string, v any
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, data); err != nil {
-		return err
-	}
-	flusher.Flush()
-	return nil
+	return writeFrame(w, flusher, fmt.Sprintf("event: %s\ndata: %s\n\n", event, data))
 }
 
 func writeComment(w http.ResponseWriter, flusher http.Flusher, text string) error {
-	if _, err := fmt.Fprintf(w, ": %s\n\n", text); err != nil {
+	return writeFrame(w, flusher, fmt.Sprintf(": %s\n\n", text))
+}
+
+// writeFrame writes one SSE frame and flushes it to the client.
+func writeFrame(w http.ResponseWriter, flusher http.Flusher, frame string) error {
+	if _, err := io.WriteString(w, frame); err != nil {
 		return err
 	}
 	flusher.Flush()

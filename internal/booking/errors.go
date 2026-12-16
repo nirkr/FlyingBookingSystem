@@ -15,7 +15,6 @@ const (
 	ErrTypeInvalidCode    = "InvalidCode"
 	ErrTypeInvalidState   = "InvalidState"
 	ErrTypeInvalidRequest = "InvalidRequest"
-	ErrTypePaymentFailed  = "PaymentDeclined"
 )
 
 // NewError builds a non-retryable ApplicationError of the given type.
@@ -30,8 +29,8 @@ func NewSeatsTakenError(taken []SeatID) error {
 
 // ErrorType returns the ApplicationError type anywhere in err's chain.
 func ErrorType(err error) (string, bool) {
-	var appErr *temporal.ApplicationError
-	if !errors.As(err, &appErr) {
+	appErr, ok := errors.AsType[*temporal.ApplicationError](err)
+	if !ok {
 		return "", false
 	}
 	return appErr.Type(), true
@@ -39,8 +38,8 @@ func ErrorType(err error) (string, bool) {
 
 // TakenSeats extracts the seat list from a SeatsTaken error.
 func TakenSeats(err error) ([]SeatID, bool) {
-	var appErr *temporal.ApplicationError
-	if !errors.As(err, &appErr) || appErr.Type() != ErrTypeSeatsTaken || !appErr.HasDetails() {
+	appErr, ok := errors.AsType[*temporal.ApplicationError](err)
+	if !ok || appErr.Type() != ErrTypeSeatsTaken || !appErr.HasDetails() {
 		return nil, false
 	}
 	var taken []SeatID
@@ -55,8 +54,8 @@ func AsBusinessError(err error) (error, bool) {
 	if taken, ok := TakenSeats(err); ok {
 		return NewSeatsTakenError(taken), true
 	}
-	var appErr *temporal.ApplicationError
-	if !errors.As(err, &appErr) {
+	appErr, ok := errors.AsType[*temporal.ApplicationError](err)
+	if !ok {
 		return nil, false
 	}
 	return NewError(appErr.Type(), "%s", appErr.Message()), true
