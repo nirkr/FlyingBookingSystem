@@ -155,7 +155,7 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 
 ## Repository layout
 
-Backend and frontend are separate, self-contained builds; Docker Compose wires them together.
+Backend (`backend/`) and frontend (`web/`) are separate, self-contained builds; Docker Compose wires them together.
 
 | Path | Side | Contents | Runs as (compose service) |
 |---|---|---|---|
@@ -164,7 +164,7 @@ Backend and frontend are separate, self-contained builds; Docker Compose wires t
 | `backend/internal/workflows` | Server | `OrderWorkflow`, `FlightWorkflow`, their tests and replay histories | |
 | `backend/internal/activities` | Server | Payment simulation, flight updates, confirmation | |
 | `backend/internal/api` | Server | HTTP handlers, SSE, error mapping | |
-| `frontend/` | Client | React + Vite app, nginx config that serves it and proxies `/api` | `web` |
+| `web/` | Client | React + Vite app, nginx config that serves it and proxies `/api` | `web` |
 | `e2e/` | Both | `api.sh` (curl checks) and Playwright browser tests ([PLAN.md](e2e/PLAN.md)) | |
 | `docker-compose.yml`, `.env.example` | Deploy | The four services and their settings | `temporal` too |
 | `docs/` | | `DECISIONS.md` (every design decision) and `system-map.html` (the explainer) | |

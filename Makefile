@@ -16,7 +16,7 @@ server:
 	cd backend && go run ./cmd/server
 
 web:
-	cd frontend && npm install && npm run dev
+	cd web && npm install && npm run dev
 
 # Runs Temporal, worker, server and Vite together; Ctrl-C stops all of them.
 dev:
@@ -25,7 +25,7 @@ dev:
 	sleep 5; \
 	(cd backend && go run ./cmd/worker) & \
 	(cd backend && go run ./cmd/server) & \
-	(cd frontend && npm install --silent && npm run dev); \
+	(cd web && npm install --silent && npm run dev); \
 	wait
 
 up:

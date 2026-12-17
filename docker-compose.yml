@@ -42,7 +42,7 @@ services:
         limits: { cpus: "0.5", memory: 128M }
 
   web:
-    build: ./frontend
+    build: ./web
     ports: ["8080:8080"]
     depends_on: [server]
     deploy:

@@ -20,7 +20,7 @@ Flight seat booking on Temporal: Go REST server, Go worker, React web app. Spec:
 | `backend/internal/platform` | Config from env, Temporal client dial |
 | `backend/internal/seed` | Generated flight schedule and search |
 | `backend/cmd/server`, `backend/cmd/worker` | Entry points |
-| `frontend` | React app (see `frontend/CLAUDE.md`) |
+| `web` | React app, the client (see `web/CLAUDE.md`) |
 | `e2e` | `api.sh` (curl checks) and Playwright browser tests (`PLAN.md`) |
 
 ## Temporal rules

@@ -1,4 +1,4 @@
-# frontend/CLAUDE.md
+# web/CLAUDE.md
 
 React 19 + Vite + TypeScript. No state library; hooks only.
 
