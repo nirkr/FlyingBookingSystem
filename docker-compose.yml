@@ -15,10 +15,11 @@ services:
         limits: { cpus: "1", memory: 512M }
 
   worker:
-    build: { context: ., args: { APP: worker } }
+    build: { context: ./backend, args: { APP: worker } }
     environment:
       TEMPORAL_HOSTPORT: temporal:7233
       PAYMENT_FAILURE_RATE: ${PAYMENT_FAILURE_RATE:-0.15}
+      PAYMENT_LATENCY: ${PAYMENT_LATENCY:-1s}
     depends_on:
       temporal: { condition: service_healthy }
     restart: unless-stopped
@@ -27,7 +28,7 @@ services:
         limits: { cpus: "0.5", memory: 128M }
 
   server:
-    build: { context: ., args: { APP: server } }
+    build: { context: ./backend, args: { APP: server } }
     environment:
       TEMPORAL_HOSTPORT: temporal:7233
       HOLD_DURATION: ${HOLD_DURATION:-15m}
@@ -41,7 +42,7 @@ services:
         limits: { cpus: "0.5", memory: 128M }
 
   web:
-    build: ./web
+    build: ./frontend
     ports: ["8080:8080"]
     depends_on: [server]
     deploy:

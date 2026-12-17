@@ -10,10 +10,10 @@ import (
 
 	"go.temporal.io/sdk/worker"
 
-	"github.com/nirkr/FlyingBookingSystem/internal/activities"
-	"github.com/nirkr/FlyingBookingSystem/internal/booking"
-	"github.com/nirkr/FlyingBookingSystem/internal/platform"
-	"github.com/nirkr/FlyingBookingSystem/internal/workflows"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/activities"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/booking"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/platform"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/workflows"
 )
 
 func main() {

@@ -7,7 +7,7 @@ import (
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 
-	"github.com/nirkr/FlyingBookingSystem/internal/booking"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/booking"
 )
 
 func (a *Activities) FlightReplaceHold(ctx context.Context, req booking.ReplaceHoldRequest) error {

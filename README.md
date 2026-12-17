@@ -35,7 +35,7 @@ make test       # Go unit and workflow tests (time-skipping, no server needed)
 | `PAYMENT_LATENCY` | `1s` | Simulated gateway time for each attempt |
 | `TEMPORAL_HOSTPORT` | `localhost:7233` | Temporal frontend |
 
-Example: `HOLD_DURATION=30s PAYMENT_FAILURE_RATE=1 docker compose up --build`
+Example: `HOLD_DURATION=30s PAYMENT_FAILURE_RATE=1 docker compose up --build`, or copy `.env.example` to `.env`.
 
 ## Demo script
 
@@ -132,11 +132,11 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 
 | Layer | Command | Proves |
 |---|---|---|
-| Seat rules (pure functions) | `go test ./internal/booking` | Conflicts, expiry, pinned holds; input maps never change |
-| Workflows (time-skipping) | `go test ./internal/workflows` | 15-min expiry and reset, frozen timer while paying, 3 attempts, double pay, lost hold charges nothing |
-| Replay | `go test ./internal/workflows -run Replay` | Real histories from the stack still replay, so a change can't break running workflows |
+| Seat rules (pure functions) | `cd backend && go test ./internal/booking` | Conflicts, expiry, pinned holds; input maps never change |
+| Workflows (time-skipping) | `cd backend && go test ./internal/workflows` | 15-min expiry and reset, frozen timer while paying, 3 attempts, double pay, lost hold charges nothing |
+| Replay | `cd backend && go test ./internal/workflows -run Replay` | Real histories from the stack still replay, so a change can't break running workflows |
 | Lab | http://localhost:8080/#lab | Every scenario above, live, with links to each workflow's history |
-| End to end | `scripts/e2e.sh` (stack running) | 20-way race for one seat has one winner, HTTP codes, SSE, flight and order agree |
+| End to end | `make e2e` (stack running) | 20-way race for one seat has one winner, HTTP codes, SSE, flight and order agree |
 | Live browser | `make e2e-ui` / `make demo` | Every user-facing case in [e2e/PLAN.md](e2e/PLAN.md), driven through the UI |
 
 ## API
@@ -155,16 +155,20 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 
 ## Repository layout
 
-| Path | Contents |
-|---|---|
-| `cmd/server`, `cmd/worker` | Entry points |
-| `internal/booking` | Shared types, typed errors, pure seat rules |
-| `internal/workflows` | `OrderWorkflow`, `FlightWorkflow` and their tests |
-| `internal/activities` | Payment simulation, flight updates, confirmation |
-| `internal/api` | HTTP handlers, SSE, error mapping |
-| `web` | React + Vite app |
-| `docs/DECISIONS.md` | Every design decision and why |
-| `CLAUDE.md`, `.claude/` | Project rules and helpers for working on the code with Claude Code |
+Backend and frontend are separate, self-contained builds; Docker Compose wires them together.
+
+| Path | Side | Contents | Runs as (compose service) |
+|---|---|---|---|
+| `backend/` | Server | Go module: `cmd/server` (REST + SSE), `cmd/worker` (Temporal workflows and activities), `internal/…` | `server`, `worker` |
+| `backend/internal/booking` | Server | Shared types, typed errors, pure seat rules | |
+| `backend/internal/workflows` | Server | `OrderWorkflow`, `FlightWorkflow`, their tests and replay histories | |
+| `backend/internal/activities` | Server | Payment simulation, flight updates, confirmation | |
+| `backend/internal/api` | Server | HTTP handlers, SSE, error mapping | |
+| `frontend/` | Client | React + Vite app, nginx config that serves it and proxies `/api` | `web` |
+| `e2e/` | Both | `api.sh` (curl checks) and Playwright browser tests ([PLAN.md](e2e/PLAN.md)) | |
+| `docker-compose.yml`, `.env.example` | Deploy | The four services and their settings | `temporal` too |
+| `docs/` | | `DECISIONS.md` (every design decision) and `system-map.html` (the explainer) | |
+| `CLAUDE.md`, `.claude/` | | Project rules and helpers for working on the code with Claude Code | |
 
 ## Production notes
 

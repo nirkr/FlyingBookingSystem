@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nirkr/FlyingBookingSystem/internal/api"
-	"github.com/nirkr/FlyingBookingSystem/internal/platform"
-	"github.com/nirkr/FlyingBookingSystem/internal/seed"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/api"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/platform"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/seed"
 )
 
 func main() {

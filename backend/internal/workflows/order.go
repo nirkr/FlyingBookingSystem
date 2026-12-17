@@ -8,8 +8,8 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/nirkr/FlyingBookingSystem/internal/activities"
-	"github.com/nirkr/FlyingBookingSystem/internal/booking"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/activities"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/booking"
 )
 
 const (

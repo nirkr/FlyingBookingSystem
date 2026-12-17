@@ -482,7 +482,7 @@ pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;
    </tbody>
   </table></div>
 <pre style="margin-top:16px">make test                                    # seat rules, workflows (time-skipping), replay
-./scripts/e2e.sh                             # against the running stack
+./e2e/api.sh                                 # against the running stack
 HOLD_DURATION=1m docker compose up -d        # see expiry in a minute
 PAYMENT_FAILURE_RATE=1 docker compose up -d  # see every payment fail</pre>
  </div>

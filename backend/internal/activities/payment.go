@@ -8,7 +8,7 @@ import (
 
 	"go.temporal.io/sdk/activity"
 
-	"github.com/nirkr/FlyingBookingSystem/internal/booking"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/booking"
 )
 
 // Sandbox codes force an outcome, like a payment provider's test cards.

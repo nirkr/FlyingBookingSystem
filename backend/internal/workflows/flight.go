@@ -6,7 +6,7 @@ import (
 
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/nirkr/FlyingBookingSystem/internal/booking"
+	"github.com/nirkr/FlyingBookingSystem/backend/internal/booking"
 )
 
 // idleWake bounds how long the sweep loop sleeps when no seat is held.

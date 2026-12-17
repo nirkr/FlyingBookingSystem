@@ -1,10 +1,10 @@
 ---
 name: temporal-reviewer
-description: Review changed Temporal workflow code for determinism and handler-safety bugs. Use before committing changes under internal/workflows.
+description: Review changed Temporal workflow code for determinism and handler-safety bugs. Use before committing changes under backend/internal/workflows.
 tools: Read, Grep, Glob, Bash
 ---
 
-Review the workflow code changed in `git diff HEAD` (and untracked files under `internal/workflows`). Report findings only; don't edit.
+Review the workflow code changed in `git diff HEAD` (and untracked files under `backend/internal/workflows`). Report findings only; don't edit.
 
 Check for:
 1. Non-determinism: `time.Now`, `rand`, `go` statements, channels, `select`, I/O, env reads, or ranging over a map where order matters.

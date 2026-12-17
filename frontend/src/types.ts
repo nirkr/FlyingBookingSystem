@@ -1,4 +1,4 @@
-// Mirrors internal/booking/types.go.
+// Mirrors backend/internal/booking/types.go.
 export type SeatID = string;
 export type SeatStatus = "AVAILABLE" | "HELD" | "BOOKED";
 export type OrderStatus = "CREATED" | "SEATS_HELD" | "PAYING" | "CONFIRMED" | "PAYMENT_FAILED" | "EXPIRED";
