@@ -12,6 +12,7 @@ const (
 
 	UpdateOrderSeats = "UpdateSeats"
 	UpdatePay        = "Pay"
+	UpdateCancel     = "Cancel"
 
 	UpdateReplaceHold  = "ReplaceHold"
 	UpdateConfirmSeats = "ConfirmSeats"
@@ -41,11 +42,12 @@ const (
 	OrderConfirmed     OrderStatus = "CONFIRMED"
 	OrderPaymentFailed OrderStatus = "PAYMENT_FAILED"
 	OrderExpired       OrderStatus = "EXPIRED"
+	OrderCancelled     OrderStatus = "CANCELLED"
 )
 
 // IsFinal reports whether the order can no longer change.
 func (s OrderStatus) IsFinal() bool {
-	return s == OrderConfirmed || s == OrderPaymentFailed || s == OrderExpired
+	return s == OrderConfirmed || s == OrderPaymentFailed || s == OrderExpired || s == OrderCancelled
 }
 
 type Airport struct {

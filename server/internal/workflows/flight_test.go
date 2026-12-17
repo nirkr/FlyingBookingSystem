@@ -157,15 +157,19 @@ type updateResult struct {
 	err  error
 }
 
-// sendUpdate starts an update in the test env; read the result in a later callback.
+// sendUpdate starts an update in the test env, with no argument when arg is nil; read the result in a later callback.
 func sendUpdate(env *testsuite.TestWorkflowEnvironment, name string, arg any) *updateResult {
+	var args []any
+	if arg != nil {
+		args = []any{arg}
+	}
 	res := &updateResult{}
 	finish := func(err error) { res.done, res.err = true, err }
 	env.UpdateWorkflow(name, uuid.NewString(), &testsuite.TestUpdateCallback{
 		OnAccept:   func() {},
 		OnReject:   finish,
 		OnComplete: func(_ any, err error) { finish(err) },
-	}, arg)
+	}, args...)
 	return res
 }
 

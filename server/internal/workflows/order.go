@@ -33,6 +33,7 @@ type order struct {
 	hold        time.Duration
 	code        string
 	seatUpdates int
+	cancelling  bool
 }
 
 // OrderWorkflow runs one order: seat hold with a refreshable timer, payment, then confirmation or release.
@@ -55,9 +56,12 @@ func OrderWorkflow(ctx workflow.Context, in booking.OrderInput) (booking.OrderSt
 	if err != nil {
 		return o.state, err
 	}
-	if paying {
+	switch {
+	case o.cancelling:
+		o.cancel(ctx)
+	case paying:
 		o.pay(ctx)
-	} else {
+	default:
 		o.fail(ctx, booking.OrderExpired, fmt.Sprintf("Your %s seat hold expired, so the seats were released.", o.hold))
 	}
 	err = workflow.Await(ctx, func() bool { return workflow.AllHandlersFinished(ctx) })
@@ -74,16 +78,20 @@ func (o *order) register(ctx workflow.Context) error {
 		workflow.UpdateHandlerOptions{Validator: o.validateSeatChange}); err != nil {
 		return err
 	}
-	return workflow.SetUpdateHandlerWithOptions(ctx, booking.UpdatePay, o.startPayment,
-		workflow.UpdateHandlerOptions{Validator: o.validatePay})
+	if err := workflow.SetUpdateHandlerWithOptions(ctx, booking.UpdatePay, o.startPayment,
+		workflow.UpdateHandlerOptions{Validator: o.validatePay}); err != nil {
+		return err
+	}
+	return workflow.SetUpdateHandlerWithOptions(ctx, booking.UpdateCancel, o.requestCancel,
+		workflow.UpdateHandlerOptions{Validator: o.validateCancel})
 }
 
-// holdUntilPayOrExpiry waits out the hold, restarting it on every seat change; true means payment started.
+// holdUntilPayOrExpiry waits out the hold, restarting it on every seat change; true means payment started, o.cancelling a cancel.
 func (o *order) holdUntilPayOrExpiry(ctx workflow.Context) (bool, error) {
-	for o.state.Status != booking.OrderPaying {
+	for o.state.Status != booking.OrderPaying && !o.cancelling {
 		if wait := o.state.ExpiresAt.Sub(workflow.Now(ctx)); wait > 0 {
 			seen := o.state.Version
-			if _, err := workflow.AwaitWithTimeout(ctx, wait, func() bool { return o.state.Version != seen }); err != nil {
+			if _, err := workflow.AwaitWithTimeout(ctx, wait, func() bool { return o.state.Version != seen || o.cancelling }); err != nil {
 				return false, err
 			}
 			continue
@@ -96,7 +104,7 @@ func (o *order) holdUntilPayOrExpiry(ctx workflow.Context) (bool, error) {
 			return false, err
 		}
 	}
-	return true, nil
+	return o.state.Status == booking.OrderPaying, nil
 }
 
 func (o *order) validateSeatChange(ctx workflow.Context, seats []booking.SeatID) error {
@@ -144,6 +152,26 @@ func (o *order) startPayment(ctx workflow.Context, code string) (booking.OrderSt
 	return o.state, nil
 }
 
+// validateCancel allows a cancel only before payment starts.
+func (o *order) validateCancel(ctx workflow.Context) error {
+	switch {
+	case o.state.Status != booking.OrderCreated && o.state.Status != booking.OrderSeatsHeld:
+		return booking.NewError(booking.ErrTypeInvalidState, "order is %s", o.state.Status)
+	case o.cancelling:
+		return booking.NewError(booking.ErrTypeInvalidState, "order is already being cancelled")
+	case o.seatUpdates > 0:
+		return booking.NewError(booking.ErrTypeInvalidState, "a seat change is still in progress")
+	}
+	return nil
+}
+
+// requestCancel hands the cancel to the main loop and returns once the seats are released.
+func (o *order) requestCancel(ctx workflow.Context) (booking.OrderState, error) {
+	o.cancelling = true
+	err := workflow.Await(ctx, func() bool { return o.state.Status == booking.OrderCancelled })
+	return o.state, err
+}
+
 // validateOpen rejects changes once the order left the seat-selection stage or its hold ran out.
 func (o *order) validateOpen(ctx workflow.Context) error {
 	switch {
@@ -155,6 +183,8 @@ func (o *order) validateOpen(ctx workflow.Context) error {
 		return booking.NewError(booking.ErrTypeHoldExpired, "seat hold expired")
 	case o.seatUpdates > 0:
 		return booking.NewError(booking.ErrTypeInvalidState, "a seat change is still in progress")
+	case o.cancelling:
+		return booking.NewError(booking.ErrTypeInvalidState, "order is being cancelled")
 	}
 	return nil
 }
@@ -198,6 +228,17 @@ func (o *order) fail(ctx workflow.Context, status booking.OrderStatus, reason st
 	if err := workflow.ExecuteActivity(flightCtx(ctx), act.FlightReleaseSeats, o.flightOrder()).Get(ctx, nil); err != nil {
 		workflow.GetLogger(ctx).Error("seat release failed; flight sweep will free them", "error", err)
 	}
+}
+
+// cancel releases the seats first, so CANCELLED means they are already free.
+func (o *order) cancel(ctx workflow.Context) {
+	if err := workflow.ExecuteActivity(flightCtx(ctx), act.FlightReleaseSeats, o.flightOrder()).Get(ctx, nil); err != nil {
+		workflow.GetLogger(ctx).Error("seat release failed; flight sweep will free them", "error", err)
+	}
+	o.change(func(s *booking.OrderState) {
+		s.Status, s.ExpiresAt = booking.OrderCancelled, time.Time{}
+		s.FailureReason = "You cancelled this order; your seats were released."
+	})
 }
 
 // change applies a mutation, reprices the order and bumps the version.

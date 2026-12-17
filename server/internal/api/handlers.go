@@ -40,6 +40,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/orders/{id}/events", s.streamOrder)
 	mux.HandleFunc("PUT /api/orders/{id}/seats", s.updateSeats)
 	mux.HandleFunc("POST /api/orders/{id}/pay", s.pay)
+	mux.HandleFunc("POST /api/orders/{id}/cancel", s.cancel)
 	return mux
 }
 
@@ -169,9 +170,15 @@ func (s *Server) pay(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusAccepted, state, err)
 }
 
+// cancel ends an order before payment; it answers once the seats are released.
+func (s *Server) cancel(w http.ResponseWriter, r *http.Request) {
+	state, err := s.updateOrder(r.Context(), r.PathValue("id"), booking.UpdateCancel)
+	respond(w, http.StatusOK, state, err)
+}
+
 // updateOrder sends an order update; a finished order is reported as an invalid state rather than not found.
-func (s *Server) updateOrder(ctx context.Context, orderID, name string, arg any) (booking.OrderState, error) {
-	state, err := update[booking.OrderState](ctx, s.temporal, booking.OrderWorkflowID(orderID), name, arg)
+func (s *Server) updateOrder(ctx context.Context, orderID, name string, args ...any) (booking.OrderState, error) {
+	state, err := update[booking.OrderState](ctx, s.temporal, booking.OrderWorkflowID(orderID), name, args...)
 	if _, notFound := errors.AsType[*serviceerror.NotFound](err); !notFound {
 		return state, err
 	}
@@ -200,12 +207,12 @@ func query[T any](ctx context.Context, c client.Client, workflowID, name string)
 }
 
 // update sends a Temporal Update and waits for its result.
-func update[T any](ctx context.Context, c client.Client, workflowID, name string, arg any) (T, error) {
+func update[T any](ctx context.Context, c client.Client, workflowID, name string, args ...any) (T, error) {
 	var out T
 	handle, err := c.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{
 		WorkflowID:   workflowID,
 		UpdateName:   name,
-		Args:         []any{arg},
+		Args:         args,
 		WaitForStage: client.WorkflowUpdateStageCompleted,
 	})
 	if err != nil {

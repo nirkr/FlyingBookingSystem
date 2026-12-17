@@ -11,11 +11,12 @@ fails=0
 check() { if [[ "$2" == "$3" ]]; then echo "PASS $1"; else echo "FAIL $1: want $3, got $2"; fails=$((fails + 1)); fi; }
 new_order() { curl -sf -X POST "$BASE/api/orders" -d "{\"flightId\":\"$FLIGHT\"}" | jq -r .orderId; }
 put_seats() { curl -s -o /dev/null -w '%{http_code}' -X PUT "$BASE/api/orders/$1/seats" -d "{\"seats\":$2}"; }
+cancel() { curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/orders/$1/cancel"; }
 pay() { curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/orders/$1/pay" -d "{\"code\":\"$2\"}"; }
 final_status() {
   for _ in $(seq 60); do
     s=$(curl -sf "$BASE/api/orders/$1" | jq -r .status)
-    [[ "$s" == CONFIRMED || "$s" == PAYMENT_FAILED || "$s" == EXPIRED ]] && { echo "$s"; return; }
+    [[ "$s" == CONFIRMED || "$s" == PAYMENT_FAILED || "$s" == EXPIRED || "$s" == CANCELLED ]] && { echo "$s"; return; }
     sleep 0.5
   done
   echo TIMEOUT
@@ -46,5 +47,13 @@ check "payment finishes (CONFIRMED, or PAYMENT_FAILED at 0.3% odds)" "$([[ $stat
 want=$([[ $status == CONFIRMED ]] && echo BOOKED || echo AVAILABLE)
 check "the flight agrees: seat $free is $want" "$(curl -sf "$BASE/api/flights/$FLIGHT/seats" | jq -r --arg s "$free" '.seats[$s].status')" "$want"
 check "a finished order rejects seat changes" "$(put_seats "$order" "[\"$free\"]")" 409
+
+read -r spare < <(curl -sf "$BASE/api/flights/$FLIGHT/seats" | jq -r '[.seats | to_entries[] | select(.value.status == "AVAILABLE") | .key] | .[0]')
+order=$(new_order)
+put_seats "$order" "[\"$spare\"]" >/dev/null
+check "cancel frees the seat: cancel returns CANCELLED" "$(curl -sf -X POST "$BASE/api/orders/$order/cancel" | jq -r .status)" CANCELLED
+check "cancel frees the seat: seat $spare is AVAILABLE at once" "$(curl -sf "$BASE/api/flights/$FLIGHT/seats" | jq -r --arg s "$spare" '.seats[$s].status')" AVAILABLE
+check "a cancelled order rejects a second cancel" "$(cancel "$order")" 409
+check "cancel of an unknown order is 404" "$(cancel 00000000-0000-0000-0000-000000000000)" 404
 
 exit "$fails"

@@ -94,7 +94,7 @@ Order states: `CREATED → SEATS_HELD → PAYING → CONFIRMED | PAYMENT_FAILED 
 | Interaction | Temporal feature |
 |---|---|
 | Read order or seat map | Query (`GetStatus`, `GetSeatMap`) |
-| Change seats, pay | Update with a validator: bad input is rejected before it reaches history |
+| Change seats, pay, cancel | Update with a validator: bad input is rejected before it reaches history |
 | Hold timer | `AwaitWithTimeout`, restarted on every seat change |
 | Payment budget | Activity `RetryPolicy`: 3 attempts, 3s each, 10s `ScheduleToClose` in total |
 | Order → flight | Activities that send Updates to `FlightWorkflow`, with a stable `UpdateID` so retries are deduplicated |
@@ -115,6 +115,7 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 | Hold ran out before payment pinned it | `EXPIRED`; nothing charged |
 | Seats can't be booked after the charge | Can't happen unless an operator removes a pinned hold; logged for a manual refund |
 | Order workflow dies without releasing | `FlightWorkflow` frees the hold itself at the deadline + 2 min grace (pinned holds wait for the order) |
+| User cancels (Start over) before paying | `CANCELLED`; seats released at once |
 | Pay or seat change after the order ended | `409` or `410` with the reason |
 
 ## Assumptions
@@ -152,6 +153,7 @@ This is the spec's "Temporal Entity Workflow" option, and also its "in-memory st
 | GET | `/api/orders/{id}/events` | SSE: order state on every change; closes when the order is final |
 | PUT | `/api/orders/{id}/seats` `{"seats":["12A"]}` | `200`, `409` taken (with `taken` list), `400` unknown seat, `410` expired |
 | POST | `/api/orders/{id}/pay` `{"code":"12345"}` | `202` payment started, `400` bad code, `409` wrong state |
+| POST | `/api/orders/{id}/cancel` | `200` order state, `CANCELLED` with seats already released; `409` paying or final, `404` unknown |
 
 ## Repository layout
 

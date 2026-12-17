@@ -37,6 +37,10 @@ func pay(code string) step {
 	return step{update: booking.UpdatePay, arg: code}
 }
 
+func cancel() step {
+	return step{update: booking.UpdateCancel}
+}
+
 func (s step) after(at time.Duration) step { s.at = at; return s }
 
 func (s step) rejectedWith(errType string) step { s.wantType = errType; return s }
@@ -137,6 +141,29 @@ func TestOrderWorkflow(t *testing.T) {
 			steps:      []step{seats("1A").after(time.Second), pay("12345").after(2 * time.Second)},
 			wantStatus: booking.OrderPaymentFailed,
 			wantCalls:  map[string]int{"ValidatePaymentCode": paymentAttempts, "ChargeUser": 0, "FlightReleaseSeats": 1}},
+
+		{name: "cancel while holding seats releases them; a second cancel is rejected",
+			steps:      []step{seats("1A").after(time.Second), cancel().after(2 * time.Second), cancel().after(2 * time.Second).rejectedWith(booking.ErrTypeInvalidState)},
+			wantStatus: booking.OrderCancelled,
+			wantTotal:  testFare,
+			wantEnd:    2 * time.Second,
+			wantCalls:  map[string]int{"FlightReleaseSeats": 1, "ValidatePaymentCode": 0}},
+
+		{name: "cancel before picking seats ends the order and blocks seat changes",
+			steps:      []step{cancel().after(time.Second), seats("1A").after(time.Second).rejectedWith(booking.ErrTypeInvalidState)},
+			wantStatus: booking.OrderCancelled,
+			wantEnd:    time.Second},
+
+		{name: "cancel is rejected while paying",
+			slow:       map[string]time.Duration{"ValidatePaymentCode": 2 * time.Second},
+			steps:      []step{seats("1A").after(time.Second), pay("12345").after(2 * time.Second), cancel().after(3 * time.Second).rejectedWith(booking.ErrTypeInvalidState)},
+			wantStatus: booking.OrderConfirmed,
+			wantCalls:  map[string]int{"FlightReleaseSeats": 0}},
+
+		{name: "cancel is rejected after the hold expired",
+			steps:      []step{seats("1A").after(time.Second), cancel().after(time.Second + testHold).rejectedWith(booking.ErrTypeInvalidState)},
+			wantStatus: booking.OrderExpired,
+			wantCalls:  map[string]int{"FlightReleaseSeats": 1}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
