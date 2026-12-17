@@ -77,14 +77,16 @@ interface SeatProps {
   col: string;
   label: string;
   flash: boolean;
+  loading: boolean;
   disabled: boolean;
   onToggle: (seat: SeatID) => void;
 }
 
 // Memoized so a live update re-renders only the seats whose state changed.
-const Seat = memo(function Seat({ id, cls, col, label, flash, disabled, onToggle }: SeatProps) {
+const Seat = memo(function Seat({ id, cls, col, label, flash, loading, disabled, onToggle }: SeatProps) {
+  // Until the live map arrives a seat's state is unknown, so it can't be picked.
   return (
-    <button title={label} aria-label={label} className={`seat ${cls}${flash ? " flash" : ""}`}
+    <button title={label} aria-label={label} className={`seat ${loading ? "loading" : cls}${flash ? " flash" : ""}`}
       disabled={disabled} onClick={() => onToggle(id)}>
       <SeatIcon cls={cls} col={col} />
     </button>
@@ -112,8 +114,8 @@ export function SeatMap({ flight, seats, orderId, selected, editable, onToggle }
     // The version key restarts the flash animation on just the changed seat.
     return (
       <Seat key={flash ? `${id}@${seats?.version}` : id} id={id} cls={cls} col={col} flash={flash}
-        label={`${id} · ${seatPosition(flight, id)} · ${LEGEND[cls].label}: ${LEGEND[cls].hint}`}
-        disabled={!editable || TAKEN.includes(cls)} onToggle={onToggle} />
+        label={seats ? `${id} · ${seatPosition(flight, id)} · ${LEGEND[cls].label}: ${LEGEND[cls].hint}` : `${id} · loading`}
+        loading={!seats} disabled={!editable || !seats || TAKEN.includes(cls)} onToggle={onToggle} />
     );
   };
 

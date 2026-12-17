@@ -15,13 +15,14 @@ interface Props {
   busy: boolean;
   run: Run;
   onOrder: (orderId: string) => void;
+  onReply: (state: OrderState) => void;
   onBack?: () => void;
   onNext: () => void;
 }
 
 const sameSeats = (a: SeatID[], b: SeatID[]) => a.length === b.length && a.every((s) => b.includes(s));
 
-export function SeatStep({ flight, passengers, order, orderId, busy, run, onOrder, onBack, onNext }: Props) {
+export function SeatStep({ flight, passengers, order, orderId, busy, run, onOrder, onReply, onBack, onNext }: Props) {
   const seatMap = useEventStream<FlightState>(api.seatEventsUrl(flight.id));
   const [selected, setSelected] = useState<SeatID[]>(order?.seats ?? []);
   // A seat someone else grabs drops out of the pick live, before the server would reject it.
@@ -43,7 +44,7 @@ export function SeatStep({ flight, passengers, order, orderId, busy, run, onOrde
     const ok = await run(async () => {
       const id = orderId ?? (await api.createOrder(flight.id)).orderId;
       onOrder(id);
-      if (!sameSeats(picked, held)) await api.holdSeats(id, picked);
+      if (!sameSeats(picked, held)) onReply(await api.holdSeats(id, picked));
     });
     if (ok) onNext();
   };

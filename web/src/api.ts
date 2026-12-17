@@ -48,8 +48,13 @@ export const api = {
   cancel: (orderId: string) => request<OrderState>("POST", orderPaths.cancel(orderId)),
   seatEventsUrl: (flightId: string) => `/api/flights/${flightId}/seats/events`,
   orderEventsUrl: (orderId: string) => `/api/orders/${orderId}/events`,
+  orderTraceUrl: (orderId: string) => `/api/orders/${orderId}/trace`,
 };
 
 export const parseEvent = <T>(e: Event) => JSON.parse((e as MessageEvent).data) as T;
 
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// Temporal UI page for an order's workflow history.
+export const temporalLink = (orderId: string) =>
+  `${location.protocol}//${location.hostname}:8233/namespaces/default/workflows/order-${orderId}`;

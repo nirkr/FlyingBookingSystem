@@ -61,3 +61,16 @@ export interface ApiError {
 export const isFinal = (s: OrderStatus) => s === "CONFIRMED" || s === "PAYMENT_FAILED" || s === "EXPIRED" || s === "CANCELLED";
 
 export const isEditable = (s: OrderStatus) => s === "CREATED" || s === "SEATS_HELD";
+
+// Mirrors server/internal/api/trace.go.
+export interface TraceEntry {
+  at: string;
+  kind: "info" | "ok" | "fail" | "wait";
+  text: string;
+}
+
+export interface Trace {
+  workflowId: string;
+  entries: TraceEntry[];
+  final: boolean;
+}

@@ -1,4 +1,4 @@
-import { api, http, orderPaths, parseEvent } from "../api";
+import { api, http, orderPaths, parseEvent, temporalLink } from "../api";
 import { isFinal, type ApiError, type OrderState, type SeatID, type SeatStatus } from "../types";
 
 export interface LogLine {
@@ -13,8 +13,6 @@ const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const short = (text: string) => text.replace(uuid, (id) => `${id.slice(0, 8)}…`);
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 
-export const temporalLink = (orderId: string) =>
-  `${location.protocol}//${location.hostname}:8233/namespaces/default/workflows/order-${orderId}`;
 
 // Probe drives one scenario against the live API and records every call and check.
 export class Probe {

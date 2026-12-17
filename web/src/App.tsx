@@ -8,6 +8,7 @@ import { ReviewStep } from "./components/ReviewStep";
 import { SearchForm } from "./components/SearchForm";
 import { SeatStep } from "./components/SeatStep";
 import { Stepper, type Step } from "./components/Stepper";
+import { TracePanel } from "./components/TracePanel";
 import { TripBar } from "./components/TripBar";
 import { addDays, today } from "./format";
 import { Lab } from "./lab/Lab";
@@ -16,9 +17,11 @@ import { useAction } from "./useAction";
 import { useAsync } from "./useAsync";
 import { useEventStream } from "./useEventStream";
 import { useHash } from "./useHash";
+import { useLocalFlag } from "./useLocalFlag";
 
 const NO_AIRPORTS: Airport[] = [];
 const isFinalOrder = (o: OrderState) => isFinal(o.status);
+const newer = (a: OrderState | null, b: OrderState | null) => (!a || (b && b.version > a.version) ? b : a);
 const tomorrow = addDays(today(), 1);
 const initialQuery: SearchQuery = { from: "TLV", to: "LHR", dateFrom: tomorrow, dateTo: addDays(tomorrow, 3), passengers: 1 };
 
@@ -27,20 +30,24 @@ export function App() {
   const [query, setQuery] = useState(initialQuery);
   const [flight, setFlight] = useState<Flight | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
+  // An action's reply can beat the stream's next tick, so the newest of the two is shown.
+  const [reply, setReply] = useState<OrderState | null>(null);
   const { busy, error, run, clearError } = useAction();
   const airports = useAsync(api.airports, "airports");
   const airportList = airports.data ?? NO_AIRPORTS;
   const [confirming, setConfirming] = useState(false);
   const lab = useHash() === "#lab";
+  const [trace, setTrace] = useLocalFlag("trace");
+  const hideTrace = useCallback(() => setTrace(false), [setTrace]);
   const orderStream = useEventStream<OrderState>(orderId ? api.orderEventsUrl(orderId) : null, isFinalOrder);
 
-  const order = orderStream.data;
+  const order = useMemo(() => newer(orderStream.data, reply?.orderId === orderId ? reply : null), [orderStream.data, reply, orderId]);
   const open = !order || isEditable(order.status);
   // Once payment starts the workflow owns the flow; the UI follows it to the payment step.
   const current: Step = open ? step : "payment";
 
   const go = useCallback((next: Step) => { clearError(); setStep(next); }, [clearError]);
-  const reset = useCallback(() => { setConfirming(false); setOrderId(null); setFlight(null); go("search"); }, [go]);
+  const reset = useCallback(() => { setConfirming(false); setOrderId(null); setReply(null); setFlight(null); go("search"); }, [go]);
   const selectFlight = useCallback((f: Flight) => { setFlight(f); go("seats"); }, [go]);
   const held = useMemo(() => order?.seats ?? [], [order]);
 
@@ -73,14 +80,14 @@ export function App() {
     }
     if (current === "seats") {
       return <SeatStep flight={flight} passengers={query.passengers} order={order} orderId={orderId} busy={busy} run={run}
-        onOrder={setOrderId} onBack={orderId ? undefined : toSearch} onNext={toReview} />;
+        onOrder={setOrderId} onReply={setReply} onBack={orderId ? undefined : toSearch} onNext={toReview} />;
     }
     if (!order) return <p className="muted center">Loading your order…</p>;
     if (isFinal(order.status)) return <Outcome order={order} flight={flight} onRestart={reset} />;
     if (current === "review") {
       return <ReviewStep flight={flight} order={order} onBack={toSeats} onNext={toPayment} />;
     }
-    return <PayForm order={order} busy={busy} run={run} onBack={toReview} />;
+    return <PayForm order={order} busy={busy} run={run} onReply={setReply} onBack={toReview} />;
   };
 
   const withSummary = flight && current !== "search" && !(order && isFinal(order.status));
@@ -117,6 +124,7 @@ export function App() {
           <OrderPanel flight={flight} passengers={query.passengers} order={order} />
         )}
       </main>}
+      {trace && !lab && orderId && <TracePanel key={orderId} orderId={orderId} onHide={hideTrace} />}
     </div>
   );
 }

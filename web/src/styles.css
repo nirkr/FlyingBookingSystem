@@ -259,3 +259,23 @@ button.danger:not(:disabled):hover { background: #a82632; }
   .path span { white-space: nowrap; }
   .trip-bar { justify-content: space-between; }
 }
+
+.seat.loading { background: #eef1f5; border-color: #e1e6ec; animation: seat-loading 1.2s ease-in-out infinite alternate; }
+@keyframes seat-loading { to { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .seat.loading { animation: none; } }
+
+/* Admin trace panel */
+.trace-pill { position: fixed; right: 16px; bottom: 16px; z-index: 20; padding: 6px 12px; border-radius: 999px; border: 1px solid #cfd8e3; background: #0f2235; color: #fff; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; cursor: pointer; opacity: 0.85; }
+.trace-pill:hover { opacity: 1; }
+.trace { position: fixed; right: 16px; bottom: 16px; z-index: 20; width: min(480px, calc(100vw - 32px)); max-height: 50vh; display: flex; flex-direction: column; background: #0f2235; color: #dbe5f0; border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 34, 53, 0.35); font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.trace header { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #22384f; }
+.trace header b { flex: 1; color: #fff; }
+.trace header a, .trace header .link { color: #8fd3c4; font: inherit; }
+.trace ol { list-style: none; margin: 0; padding: 8px 14px 12px; overflow-y: auto; }
+.trace li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; padding: 2px 0; }
+.trace time { color: #6f879e; }
+.trace li.ok { color: #7fe0b4; }
+.trace li.fail { color: #ff9b8f; }
+.trace li.wait { color: #f5cf73; }
+.trace-error { margin: 8px 14px; color: #ff9b8f; }
+.trace-toggle { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }

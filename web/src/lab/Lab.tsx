@@ -3,6 +3,7 @@ import { api, errorMessage } from "../api";
 import { addDays, day, today } from "../format";
 import type { Flight } from "../types";
 import { useAsync } from "../useAsync";
+import { useLocalFlag } from "../useLocalFlag";
 import { Probe, type LogLine } from "./probe";
 import { scenarios, type Scenario } from "./scenarios";
 
@@ -19,6 +20,7 @@ async function pickFlight(): Promise<Flight> {
 }
 
 export function Lab() {
+  const [trace, setTrace] = useLocalFlag("trace");
   const flight = useAsync(pickFlight, "lab-flight");
   const [results, setResults] = useState<Record<string, Result>>({});
   const running = Object.values(results).some((r) => r.status === "running");
@@ -51,6 +53,10 @@ export function Lab() {
             Each run calls the Go server, which drives Temporal and the worker. Flight {f.number} · {day(f.departsAt)} · {f.origin}→{f.destination}.
             Sandbox codes: <code>00000</code> always declines, <code>99999</code> never answers.
           </p>
+          <label className="trace-toggle">
+            <input type="checkbox" checked={trace} onChange={(e) => setTrace(e.target.checked)} />
+            Show the workflow trace panel while booking (admin)
+          </label>
         </div>
         <button className="primary" disabled={running} onClick={() => runAll(f.id)}>Run all</button>
       </div>

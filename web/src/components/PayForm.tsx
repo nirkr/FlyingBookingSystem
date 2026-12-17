@@ -9,12 +9,13 @@ interface Props {
   order: OrderState;
   busy: boolean;
   run: Run;
+  onReply: (state: OrderState) => void;
   onBack: () => void;
 }
 
 const CODE = /^\d{5}$/;
 
-export function PayForm({ order, busy, run, onBack }: Props) {
+export function PayForm({ order, busy, run, onReply, onBack }: Props) {
   const [code, setCode] = useState("");
   if (order.status === "PAYING") {
     return (
@@ -23,15 +24,15 @@ export function PayForm({ order, busy, run, onBack }: Props) {
       </Card>
     );
   }
-  const pay = () => run(() => api.pay(order.orderId, code));
+  const pay = () => run(async () => onReply(await api.pay(order.orderId, code)));
   return (
-    <Card title="Payment" subtitle="Enter the 5-digit payment code to confirm your booking.">
+    <Card title="Payment" subtitle="Any 5 digits; the code stands in for your card.">
       <form className="pay" onSubmit={(e) => { e.preventDefault(); if (CODE.test(code)) pay(); }}>
         <Field label="Payment code">
           <input inputMode="numeric" autoComplete="one-time-code" maxLength={5} placeholder="•••••" value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoFocus />
         </Field>
-        <p className="muted small">Simulated gateway: about 15% of attempts are declined and retried automatically.</p>
+        <p className="muted small">Simulated bank: ~15% of attempts decline, retried up to 3 times within 10 s.</p>
       </form>
       <StepFooter onBack={onBack} busy={busy} onNext={pay} nextDisabled={!CODE.test(code)} nextLabel={`Pay ${money(order.total)}`} />
     </Card>

@@ -38,6 +38,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/orders", s.createOrder)
 	mux.HandleFunc("GET /api/orders/{id}", s.getOrder)
 	mux.HandleFunc("GET /api/orders/{id}/events", s.streamOrder)
+	mux.HandleFunc("GET /api/orders/{id}/trace", s.streamTrace)
 	mux.HandleFunc("PUT /api/orders/{id}/seats", s.updateSeats)
 	mux.HandleFunc("POST /api/orders/{id}/pay", s.pay)
 	mux.HandleFunc("POST /api/orders/{id}/cancel", s.cancel)
