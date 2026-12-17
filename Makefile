@@ -1,4 +1,4 @@
-.PHONY: test vet temporal worker server web dev up down e2e e2e-ui demo
+.PHONY: test vet temporal worker server web dev up down e2e e2e-ui demo seed journeys
 
 test:
 	cd server && go test ./...
@@ -43,4 +43,12 @@ e2e-ui:
 
 # Headed, slowed-down run with two side-by-side windows for the race cases.
 demo:
-	cd e2e && npm install --silent && DEMO=1 npx playwright test
+	cd e2e && npm install --silent && npm run demo
+
+# Books a realistic share of seats on the next 7 days' TLV flights via the API; safe to rerun.
+seed:
+	cd e2e && npm install --silent && npm run seed
+
+# Headed, slowed-down traveller stories (seed first).
+journeys:
+	cd e2e && npm install --silent && npm run journeys

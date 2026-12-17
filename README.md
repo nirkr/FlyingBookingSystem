@@ -56,7 +56,7 @@ Sandbox payment codes, like a payment provider's test cards: `00000` declines ev
 
 ### Live browser tests
 
-`make e2e-ui` runs Playwright against the running stack in headless Chrome; `make demo` runs the same cases in visible windows, slowed down, with two travellers side by side for the seat race and an on-page banner naming each step. The cases and expected results are in [e2e/PLAN.md](e2e/PLAN.md); `cd e2e && npm run report` opens the HTML report.
+`make e2e-ui` runs Playwright against the running stack in headless Chrome; `make demo` runs the same cases in visible windows, slowed down, with two travellers side by side for the seat race and an on-page banner naming each step. `make seed` books a realistic share of seats on the next week's flights through the API, and `make journeys` plays six traveller stories (family of three, seat swap, window-seat race, declined card, walked-away hold, start over) in a visible browser. The cases, journeys and expected results are in [e2e/PLAN.md](e2e/PLAN.md); `cd e2e && npm run report` opens the HTML report.
 
 ## Architecture
 

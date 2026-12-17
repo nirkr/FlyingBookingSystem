@@ -20,7 +20,7 @@ test("E2E-08 · Double pay and refresh are safe: one charge, booking survives", 
     expect(res.status()).toBe(409);
   });
   await alice.step("Stepper is locked while paying; no way back to Seats", async () => {
-    const back = alice.page.getByRole("button", { name: /seats$/i });
+    const back = alice.stepperSeats();
     if (await back.count()) await expect(back).toBeDisabled();
   });
   await expect(alice.outcome("booked")).toBeVisible({ timeout: 20_000 });

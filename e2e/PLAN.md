@@ -14,14 +14,33 @@ Each row is one Playwright test; its title starts with the ID. Every test picks 
 | E2E-08 | Double pay / refresh | Double-click Pay; a second Pay from another client; reload and reopen the flight | Exactly one `202`, second gets `409`; stepper locked; after reload the seat shows booked, order `CONFIRMED` | `tests/08-double-pay.spec.ts` |
 | E2E-09 | Worker outage (opt-in) | `docker compose stop worker`, Pay, wait 5 s, `docker compose start worker` | Order resumes and confirms | `tests/09-worker-outage.spec.ts` |
 
+## User journeys
+
+Full stories from a traveller's point of view, in `journeys/` (Playwright project `journeys`). They run on seeded flights (`npm run seed`), so seat maps look lived-in.
+
+| ID | Persona | Story | Expected | Spec |
+|---|---|---|---|---|
+| J1 | The Cohens, family of 3 | Search with 3 passengers on a seeded flight, pick 3 seats side by side, review, pay `12345` | Review shows 3 adults and total = 3 × fare; "You're booked!" with code; all 3 seats `BOOKED` | `journeys/j1-family-together.spec.ts` |
+| J2 | Dana, undecided | Holds a seat (60 s hold), lingers on Review, goes back to Seats and swaps, then pays | Countdown back to ~1:00; old seat `AVAILABLE`; booked on the new seat | `journeys/j2-change-mind.spec.ts` |
+| J3 | Alice and Bob, window lovers | Busy seeded flight (~83% full, two window seats left); both press Continue on the same window seat | One wins; the other sees "just taken" and grabs the last window seat; no window seat left on the map | `journeys/j3-last-window-seats.spec.ts` |
+| J4 | Omer, card declined | Pays with `00000`, sees Payment failed, searches again, books the same seat with `12345` | `PAYMENT_FAILED` frees the seat; a new order is `CONFIRMED` on it | `journeys/j4-declined-then-retry.spec.ts` |
+| J5 | Noa, walks away | Holds a seat (20 s hold) and leaves; comes back and searches again | "Your hold expired", order `EXPIRED`; the seat shows Available again | `journeys/j5-walks-away.spec.ts` |
+| J6 | Alice, starts over; Bob watching | With a seat held, Start over → Keep my seats, then Start over → Release and start over | Keep: still held on Review. Release: order `CANCELLED`, seat `AVAILABLE` at once, frees live on Bob's map, Bob holds it | `journeys/j6-start-over.spec.ts` |
+
+## Seed
+
+`npm run seed` (or `make seed`) books seats through the public API on TLV→LHR/CDG/ATH/JFK/BKK for the next 7 days (49 flights): parties of 1–4 seated together, 15–30% of each flight, paid with `12345` (a fully declined payment starts a new order), plus 2–4 live 15-min holds per flight. Tomorrow's first TLV→LHR is the busy flight for J3: 75% full plus every window seat but two. Seats come from a fixed RNG seed, so reruns only fill gaps and top up expired holds. First run ~3.5 min, reruns seconds. Env: `SEED_DAYS` (7), `SEED_CONCURRENCY` (12), `BASE_URL`.
+
 Short holds are injected with Playwright `page.route`, which adds `holdSeconds` to the UI's `POST /api/orders`; the app is unchanged. Each test links its orders' Temporal histories in the HTML report.
 
 ## Run
 
 | Command | Mode |
 |---|---|
-| `npm test` (or `make e2e-ui`) | Headless, 4 workers, ~35 s |
-| `npm run demo` (or `make demo`) | Headed Chrome, slowMo 400 ms, one test at a time (~3.5 min), on-page banner `E2E-0X · traveller · step` |
+| `npm run seed` (or `make seed`) | Seed upcoming flights; run once before the journeys |
+| `npm test` (or `make e2e-ui`) | Cases and journeys, headless, 4 workers |
+| `npm run demo` (or `make demo`) | Cases, headed Chrome, slowMo 400 ms, one test at a time (~3.5 min), on-page banner `E2E-0X · traveller · step` |
+| `npm run journeys` (or `make journeys`) | Journeys, headed, slowMo, one at a time, banner `J1 · traveller · step` |
 | `npm run demo -- -g E2E-02` | One case only |
 | `npm run outage` | E2E-09; stops the shared worker, so run it alone |
 | `npm run report` | HTML report with steps, screenshots and Temporal links |

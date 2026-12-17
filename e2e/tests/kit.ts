@@ -42,7 +42,7 @@ export async function seatStatus(request: APIRequestContext, flightId: string, s
 }
 
 export async function orderState(request: APIRequestContext, orderId: string) {
-  return (await (await request.get(`/api/orders/${orderId}`)).json()) as { status: string; seats: string[]; failureReason?: string; confirmationCode?: string };
+  return (await (await request.get(`/api/orders/${orderId}`)).json()) as { status: string; fare: number; total: number; seats: string[]; failureReason?: string; confirmationCode?: string };
 }
 
 // Traveller drives one browser window through the booking UI, by role, visible text and seat titles.
@@ -101,11 +101,10 @@ export class Traveller {
       await p.getByLabel("Departure from").fill(day);
       await p.getByLabel("Departure until").fill(day);
       await p.getByRole("combobox", { name: "Passengers" }).selectOption(String(passengers));
-      // wait for this search's results so a stale list (same number, other days) can't be clicked
-      await Promise.all([
-        p.waitForResponse((r) => r.url().includes("/api/flights?") && r.url().includes(`dateTo=${day}`)),
-        p.getByRole("button", { name: /search flights/i }).click(),
-      ]);
+      // A changed query refetches: wait for it so a stale list (same number, other days) can't be clicked.
+      const search = p.getByRole("button", { name: /search flights/i });
+      if (!(await p.getByText(/search to update the flights/i).isVisible())) return search.click();
+      await Promise.all([p.waitForResponse((r) => r.url().includes("/api/flights?") && r.url().includes(`dateTo=${day}`)), search.click()]);
     });
     await this.step(`Select flight ${flight.number}`, async () => {
       const select = this.page.getByRole("listitem").filter({ hasText: flight.number }).getByRole("button", { name: "Select" });
@@ -138,9 +137,14 @@ export class Traveller {
     await expect(this.reviewHeading()).toBeVisible();
   }
 
-  // holdSecondsLeft reads the trip summary countdown ("Seats held for 0:18").
+  // stepperSeats is the stepper's "Seats" step ("✓Seats"), not the dialog's "Keep my seats".
+  stepperSeats() {
+    return this.page.getByRole("button", { name: /^(✓|\d)\s*seats$/i });
+  }
+
+  // holdSecondsLeft reads the top-bar countdown ("Seats held for 0:18").
   async holdSecondsLeft(): Promise<number> {
-    const text = await this.page.getByText(/seats held for/i).locator("..").innerText();
+    const text = await this.page.getByRole("timer").innerText();
     const m = text.match(/(\d+):(\d{2})/);
     if (!m) throw new Error(`no countdown in "${text}"`);
     return Number(m[1]) * 60 + Number(m[2]);

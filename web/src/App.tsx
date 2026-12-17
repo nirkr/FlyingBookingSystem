@@ -51,10 +51,10 @@ export function App() {
     else setConfirming(false);
   }, [orderId, run, reset]);
   const startOver = useCallback(() => {
+    // Any order may hold seats the stream hasn't shown yet, so always confirm before cancelling it.
     if (!orderId) return reset();
-    if (held.length) setConfirming(true);
-    else void release();
-  }, [orderId, held, reset, release]);
+    setConfirming(true);
+  }, [orderId, reset]);
   const keepSeats = useCallback(() => setConfirming(false), []);
   const toSeats = useCallback(() => go("seats"), [go]);
   const toReview = useCallback(() => go("review"), [go]);

@@ -47,7 +47,9 @@ function ReleaseDialog({ seats, busy, onKeep, onRelease }: { seats: SeatID[]; bu
   return (
     <dialog ref={ref} className="confirm" aria-labelledby="confirm-title" onCancel={(e) => { e.preventDefault(); onKeep(); }}>
       <h3 id="confirm-title">Start over?</h3>
-      <p>Your held {seats.length === 1 ? "seat" : "seats"} <b>{seats.join(", ")}</b> will be released now and other travellers can book them.</p>
+      {seats.length > 0
+        ? <p>Your held {seats.length === 1 ? "seat" : "seats"} <b>{seats.join(", ")}</b> will be released now and other travellers can book them.</p>
+        : <p>Your order will be cancelled and any seats it holds released now.</p>}
       <div className="confirm-actions">
         <button className="ghost" autoFocus disabled={busy} onClick={onKeep}>Keep my seats</button>
         <button className="danger" disabled={busy} onClick={onRelease}>{busy ? "Releasing…" : "Release and start over"}</button>

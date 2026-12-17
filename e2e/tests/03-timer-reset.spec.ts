@@ -17,7 +17,7 @@ test(`E2E-03 · Seat change resets the hold timer (${HOLD} s hold injected)`, as
     expect.poll(() => alice.holdSecondsLeft(), { timeout: HOLD * 1000 }).toBeLessThanOrEqual(10));
 
   await alice.step(`Back to Seats, change ${first} → ${second}`, async () => {
-    await alice.page.getByRole("button", { name: /seats$/i }).click();
+    await alice.stepperSeats().click();
     await alice.seat(second).click();
   });
   await alice.holdAndContinue();

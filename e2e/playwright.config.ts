@@ -4,7 +4,11 @@ import { defineConfig } from "@playwright/test";
 const demo = !!process.env.DEMO;
 
 export default defineConfig({
-  testDir: "./tests",
+  // cases: one behaviour each (tests/); journeys: full traveller stories (journeys/).
+  projects: [
+    { name: "cases", testDir: "./tests" },
+    { name: "journeys", testDir: "./journeys" },
+  ],
   timeout: 150_000,
   expect: { timeout: 10_000 },
   fullyParallel: !demo,
