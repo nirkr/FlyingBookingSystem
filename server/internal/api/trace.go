@@ -56,7 +56,7 @@ func (s *Server) streamTrace(w http.ResponseWriter, r *http.Request) {
 		all := append(live, entries...)
 		slices.SortStableFunc(all, func(a, b TraceEntry) int { return a.At.Compare(b.At) })
 		final := desc.GetWorkflowExecutionInfo().GetStatus() != enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING
-		return snapshot[Trace]{value: Trace{WorkflowID: wid, Entries: all, Final: final}, version: int64(len(all)), final: final}, nil
+		return snapshot[Trace]{value: Trace{WorkflowID: wid, Entries: all, Final: final}, version: int64(len(all))*2 + boolInt(final), final: final}, nil
 	})
 }
 
@@ -92,6 +92,7 @@ func appendNew(seen []TraceEntry, entries ...TraceEntry) []TraceEntry {
 // historyEntries turns the workflow history into readable lines.
 func (s *Server) historyEntries(ctx context.Context, wid string) ([]TraceEntry, error) {
 	names, attempts := map[int64]string{}, map[int64]int32{}
+	paying := false
 	var out []TraceEntry
 	it := s.temporal.GetWorkflowHistory(ctx, wid, "", false, enumspb.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
 	for it.HasNext() {
@@ -105,7 +106,12 @@ func (s *Server) historyEntries(ctx context.Context, wid string) ([]TraceEntry, 
 		case enumspb.EVENT_TYPE_ACTIVITY_TASK_STARTED:
 			attempts[e.GetEventId()] = e.GetActivityTaskStartedEventAttributes().GetAttempt()
 		}
+		// Hold timers left over once payment starts fire with no effect, so they're noise here.
+		if paying && e.GetEventType() == enumspb.EVENT_TYPE_TIMER_FIRED {
+			continue
+		}
 		if entry, ok := describeEvent(e, names, attempts); ok {
+			paying = paying || entry.Text == "Update Pay accepted"
 			out = append(out, entry)
 		}
 	}
@@ -153,4 +159,11 @@ func failureText(f *failurepb.Failure) string {
 		}
 	}
 	return ""
+}
+
+func boolInt(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
 }

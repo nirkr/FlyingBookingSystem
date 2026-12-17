@@ -3,8 +3,9 @@
   "version": "1.0.0",
   "description": "Live browser end-to-end tests; plan in PLAN.md",
   "scripts": {
-    "test": "playwright test",
+    "test": "playwright test --project=cases --project=rules --project=journeys",
     "demo": "DEMO=1 playwright test --project=cases",
+    "rules": "DEMO=1 playwright test --project=rules",
     "journeys": "DEMO=1 playwright test --project=journeys",
     "seed": "node seed.mts",
     "outage": "E2E_WORKER_OUTAGE=1 playwright test -g E2E-09 --workers=1",

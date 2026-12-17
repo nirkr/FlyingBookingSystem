@@ -170,6 +170,29 @@ export class Traveller {
     });
   }
 
+  // showTrace turns on the admin trace panel (Lab's "trace" flag) and expands it; needs an order.
+  async showTrace() {
+    await this.page.evaluate(() => {
+      localStorage.setItem("trace", "on");
+      window.dispatchEvent(new Event("local-flag"));
+    });
+    await this.page.getByRole("button", { name: /^Trace · \d+/ }).click();
+    await expect(this.traceLines().first()).toBeVisible();
+  }
+
+  traceLines() {
+    return this.page.getByRole("region", { name: "Workflow trace" }).locator("li");
+  }
+
+  // traceEntries reads the panel as {ms since midnight UTC, text}; each line starts with "HH:MM:SS.mmm".
+  async traceEntries(): Promise<{ ms: number; text: string }[]> {
+    return (await this.traceLines().allInnerTexts()).map((line) => {
+      const m = line.match(/^(\d\d):(\d\d):(\d\d\.\d{3})\s*(.*)$/s);
+      if (!m) throw new Error(`no time in trace line "${line}"`);
+      return { ms: ((Number(m[1]) * 60 + Number(m[2])) * 60 + Number(m[3])) * 1000, text: m[4] };
+    });
+  }
+
   outcome(kind: "booked" | "failed" | "expired") {
     const name = { booked: /booked/i, failed: /payment failed/i, expired: /expired/i }[kind];
     return this.page.getByRole("heading", { name });

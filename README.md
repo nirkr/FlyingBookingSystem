@@ -66,7 +66,9 @@ Requires Go 1.27+, Node 22+, Temporal CLI. `make dev` starts Temporal, worker, s
 | Workflows (time-skipping) | `make test` | 15-min expiry and reset, timer frozen while paying, 3 attempts, double pay |
 | Replay | `make test` | Recorded histories still replay; no breaking workflow changes |
 | API (stack running) | `make e2e` (`e2e/api.sh`) | 20-way seat race has one winner, HTTP codes, SSE, cancel |
-| Browser (stack running) | `make e2e-ui` | Cases and journeys in [e2e/PLAN.md](e2e/PLAN.md), through the real UI |
+| Browser (stack running) | `make e2e-ui` | Spec rules, cases and journeys in [e2e/PLAN.md](e2e/PLAN.md), through the real UI |
+| Spec rules, visible | `make rules` | One test per business rule (5-digit code, 3 attempts, 10 s budget, 15% decline, hold auto-release, timer refresh, seat race, live status); 15-min hold shortened to seconds |
+| Journeys / cases, visible | `make journeys` / `make demo` | Traveller stories and edge cases in slowed-down Chrome windows |
 | Lab | http://localhost:8080/#lab | Each scenario live, linked to its Temporal history |
 
 ### Run everything
@@ -106,7 +108,7 @@ Needs Go 1.27+, Node 22+, `jq` and Google Chrome on the host. Playwright report:
 |---|---|---|
 | `server/` | Go module: `cmd/server` (REST + SSE), `cmd/worker` (workflows + activities), `internal/{booking,workflows,activities,api,platform,seed}` | `server`, `worker` |
 | `web/` | React + Vite client; `nginx.conf` serves it and proxies `/api` | `web` |
-| `e2e/` | `api.sh` curl checks; Playwright cases and journeys ([PLAN.md](e2e/PLAN.md)) | |
+| `e2e/` | `api.sh` curl checks; Playwright spec rules, cases and journeys ([PLAN.md](e2e/PLAN.md)) | |
 | `docs/` | Design document, decisions, demo video | |
 | `docker-compose.yml` | The four services: `temporal`, `worker`, `server`, `web` | |
 | `test.sh` | Build + full test run | |

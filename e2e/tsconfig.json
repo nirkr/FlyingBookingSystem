@@ -9,5 +9,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["playwright.config.ts", "tests", "journeys", "seed.mts"]
+  "include": ["playwright.config.ts", "tests", "rules", "journeys", "seed.mts"]
 }

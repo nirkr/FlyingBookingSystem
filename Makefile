@@ -1,4 +1,4 @@
-.PHONY: test vet temporal worker server web dev up down e2e e2e-ui demo seed journeys check video
+.PHONY: test vet temporal worker server web dev up down e2e e2e-ui demo seed journeys check video rules
 
 test:
 	cd server && go test ./...
@@ -60,3 +60,7 @@ check:
 # Re-records docs/media/demo.mp4 against the running stack (~70 s).
 video:
 	node e2e/video/record.mts
+
+# Spec business rules R-01..R-08 in a visible browser; holds shortened to seconds.
+rules:
+	cd e2e && npm install --silent && npm run rules
