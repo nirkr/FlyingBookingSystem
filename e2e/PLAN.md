@@ -16,7 +16,7 @@ Each row is one Playwright test; its title starts with the ID. Every test picks 
 
 ## User journeys
 
-Full stories from a traveller's point of view, in `journeys/` (Playwright project `journeys`). They run on seeded flights (`npm run seed`), so seat maps look lived-in.
+Full stories from a traveller's point of view, in `journeys/` (Playwright project `journeys`). They run on seeded flights (`make seed` from the repo root), so seat maps look lived-in.
 
 | ID | Persona | Story | Expected | Spec |
 |---|---|---|---|---|
@@ -29,7 +29,7 @@ Full stories from a traveller's point of view, in `journeys/` (Playwright projec
 
 ## Seed
 
-`npm run seed` (or `make seed`) books seats through the public API on TLV→LHR/CDG/ATH/JFK/BKK for the next 7 days (49 flights): parties of 1–4 seated together, 15–30% of each flight, paid with `12345` (a fully declined payment starts a new order), plus 2–4 live 15-min holds per flight. Tomorrow's first TLV→LHR is the busy flight for J3: 75% full plus every window seat but two. Seats come from a fixed RNG seed, so reruns only fill gaps and top up expired holds. First run ~3.5 min, reruns seconds. Env: `SEED_DAYS` (7), `SEED_CONCURRENCY` (12), `BASE_URL`.
+`make seed` from the repo root (or `npm run seed` inside `e2e/`) books seats through the public API on TLV→LHR/CDG/ATH/JFK/BKK for the next 7 days (49 flights): parties of 1–4 seated together, 15–30% of each flight, paid with `12345` (a fully declined payment starts a new order), plus 2–4 live 15-min holds per flight. Tomorrow's first TLV→LHR is the busy flight for J3: 75% full plus every window seat but two. Seats come from a fixed RNG seed, so reruns only fill gaps and top up expired holds. First run ~3.5 min, reruns seconds. Env: `SEED_DAYS` (7), `SEED_CONCURRENCY` (12), `BASE_URL`.
 
 Short holds are injected with Playwright `page.route`, which adds `holdSeconds` to the UI's `POST /api/orders`; the app is unchanged. Each test links its orders' Temporal histories in the HTML report.
 
@@ -37,7 +37,7 @@ Short holds are injected with Playwright `page.route`, which adds `holdSeconds` 
 
 | Command | Mode |
 |---|---|
-| `npm run seed` (or `make seed`) | Seed upcoming flights; run once before the journeys |
+| `make seed` (repo root) or `npm run seed` (in `e2e/`) | Seed upcoming flights; run once before the journeys |
 | `npm test` (or `make e2e-ui`) | Cases and journeys, headless, 4 workers |
 | `npm run demo` (or `make demo`) | Cases, headed Chrome, slowMo 400 ms, one test at a time (~3.5 min), on-page banner `E2E-0X · traveller · step` |
 | `npm run journeys` (or `make journeys`) | Journeys, headed, slowMo, one at a time, banner `J1 · traveller · step` |
