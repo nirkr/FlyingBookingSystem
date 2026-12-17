@@ -1,4 +1,4 @@
-.PHONY: test vet temporal worker server web dev up down e2e e2e-ui demo seed journeys
+.PHONY: test vet temporal worker server web dev up down e2e e2e-ui demo seed journeys check
 
 test:
 	cd server && go test ./...
@@ -52,3 +52,7 @@ seed:
 # Headed, slowed-down traveller stories (seed first).
 journeys:
 	cd e2e && npm install --silent && npm run journeys
+
+# Build the stack and run every test layer (Go, api.sh, Playwright); see test.sh flags.
+check:
+	./test.sh
