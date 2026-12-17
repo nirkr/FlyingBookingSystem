@@ -1,4 +1,4 @@
-module github.com/nirkr/FlyingBookingSystem/backend
+module github.com/nirkr/FlyingBookingSystem/server
 
 go 1.27.5
 

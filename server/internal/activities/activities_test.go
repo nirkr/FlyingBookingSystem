@@ -8,7 +8,7 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
 
-	"github.com/nirkr/FlyingBookingSystem/backend/internal/booking"
+	"github.com/nirkr/FlyingBookingSystem/server/internal/booking"
 )
 
 func TestValidatePaymentCode(t *testing.T) {

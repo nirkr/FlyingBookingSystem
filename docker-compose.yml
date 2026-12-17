@@ -15,7 +15,7 @@ services:
         limits: { cpus: "1", memory: 512M }
 
   worker:
-    build: { context: ./backend, args: { APP: worker } }
+    build: { context: ./server, args: { APP: worker } }
     environment:
       TEMPORAL_HOSTPORT: temporal:7233
       PAYMENT_FAILURE_RATE: ${PAYMENT_FAILURE_RATE:-0.15}
@@ -28,7 +28,7 @@ services:
         limits: { cpus: "0.5", memory: 128M }
 
   server:
-    build: { context: ./backend, args: { APP: server } }
+    build: { context: ./server, args: { APP: server } }
     environment:
       TEMPORAL_HOSTPORT: temporal:7233
       HOLD_DURATION: ${HOLD_DURATION:-15m}

@@ -1,19 +1,19 @@
 .PHONY: test vet temporal worker server web dev up down e2e e2e-ui demo
 
 test:
-	cd backend && go test ./...
+	cd server && go test ./...
 
 vet:
-	cd backend && go vet ./...
+	cd server && go vet ./...
 
 temporal:
 	temporal server start-dev --db-filename temporal.db
 
 worker:
-	cd backend && go run ./cmd/worker
+	cd server && go run ./cmd/worker
 
 server:
-	cd backend && go run ./cmd/server
+	cd server && go run ./cmd/server
 
 web:
 	cd web && npm install && npm run dev
@@ -23,8 +23,8 @@ dev:
 	@trap 'kill 0' EXIT INT TERM; \
 	temporal server start-dev --db-filename temporal.db --log-level error & \
 	sleep 5; \
-	(cd backend && go run ./cmd/worker) & \
-	(cd backend && go run ./cmd/server) & \
+	(cd server && go run ./cmd/worker) & \
+	(cd server && go run ./cmd/server) & \
 	(cd web && npm install --silent && npm run dev); \
 	wait
 

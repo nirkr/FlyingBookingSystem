@@ -14,9 +14,9 @@ import (
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 
-	"github.com/nirkr/FlyingBookingSystem/backend/internal/booking"
-	"github.com/nirkr/FlyingBookingSystem/backend/internal/seed"
-	"github.com/nirkr/FlyingBookingSystem/backend/internal/workflows"
+	"github.com/nirkr/FlyingBookingSystem/server/internal/booking"
+	"github.com/nirkr/FlyingBookingSystem/server/internal/seed"
+	"github.com/nirkr/FlyingBookingSystem/server/internal/workflows"
 )
 
 type Server struct {

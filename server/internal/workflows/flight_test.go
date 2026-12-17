@@ -11,7 +11,7 @@ import (
 	"go.temporal.io/sdk/testsuite"
 	"go.temporal.io/sdk/workflow"
 
-	"github.com/nirkr/FlyingBookingSystem/backend/internal/booking"
+	"github.com/nirkr/FlyingBookingSystem/server/internal/booking"
 )
 
 var testFlight = booking.Flight{ID: "T1", Rows: 2, Columns: []string{"A", "B"}}

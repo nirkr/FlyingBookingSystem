@@ -9,7 +9,7 @@ import (
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/temporal"
 
-	"github.com/nirkr/FlyingBookingSystem/backend/internal/booking"
+	"github.com/nirkr/FlyingBookingSystem/server/internal/booking"
 )
 
 var statusByType = map[string]int{

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/nirkr/FlyingBookingSystem/backend/internal/booking"
+	"github.com/nirkr/FlyingBookingSystem/server/internal/booking"
 )
 
 // ScheduleDays is how far ahead the catalog lists flights.
