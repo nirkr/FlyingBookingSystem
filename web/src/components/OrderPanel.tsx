@@ -1,30 +1,20 @@
-import { clock, money, plural } from "../format";
+import { memo } from "react";
+import { money, plural } from "../format";
 import type { Flight, OrderState } from "../types";
-import { useCountdown } from "../useCountdown";
 import { FlightCard } from "./FlightCard";
 
 interface Props {
   flight: Flight;
   passengers: number;
   order: OrderState | null;
-  onStartOver?: () => void;
 }
 
-const URGENT_SECONDS = 60;
-
-// Sticky trip summary: itinerary, picks so far, live price and the hold countdown.
-export function OrderPanel({ flight, passengers, order, onStartOver }: Props) {
-  const secondsLeft = useCountdown(order?.expiresAt);
+// Sticky trip summary: itinerary, picks so far and the live price.
+export const OrderPanel = memo(function OrderPanel({ flight, passengers, order }: Props) {
   const held = order?.seats.length ? order.seats : null;
   return (
     <aside className="summary">
       {order?.status === "PAYING" && <div className="hold paused">⏸ Hold paused while paying</div>}
-      {held && secondsLeft !== null && (
-        <div className={secondsLeft < URGENT_SECONDS ? "hold urgent" : "hold"} title="Changing seats restarts the hold">
-          <span>Seats held for</span>
-          <strong>{clock(secondsLeft)}</strong>
-        </div>
-      )}
       <h3>Your trip</h3>
       <FlightCard flight={flight} />
       <dl className="facts">
@@ -36,7 +26,6 @@ export function OrderPanel({ flight, passengers, order, onStartOver }: Props) {
         <strong>{money(order?.total || flight.price * passengers)}</strong>
       </div>
       {!order?.total && <p className="muted small">{plural(passengers, "fare")} · {money(flight.price)} each</p>}
-      {onStartOver && <button className="link" onClick={onStartOver}>Start over</button>}
     </aside>
   );
-}
+});

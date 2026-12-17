@@ -78,7 +78,7 @@ flowchart LR
 | `worker` | Runs all business logic: both workflows and the activities | Stateless; scale on task-queue backlog (KEDA), not CPU |
 | `temporal` | Stores workflow history, fires timers, holds task queues | Dev server is one instance; in production use Temporal Cloud or a cluster |
 
-Try it: `docker compose up -d --scale worker=3 --scale server=2 && docker compose restart web`.
+Try it: `docker compose up -d --scale worker=3 --scale server=2`.
 
 ## Design
 

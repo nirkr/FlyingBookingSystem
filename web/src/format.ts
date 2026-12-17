@@ -25,3 +25,12 @@ export const today = () => isoDate(new Date());
 export const addDays = (iso: string, days: number) => isoDate(new Date(Date.parse(iso) + days * 86_400_000));
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+export const utcHour = (iso: string) => new Date(iso).getUTCHours();
+
+// Every ISO date from..to inclusive.
+export const daysBetween = (from: string, to: string) => {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+};

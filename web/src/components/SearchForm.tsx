@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { addDays, today } from "../format";
 import type { Airport, SearchQuery } from "../types";
 import { Field } from "./ui";
@@ -12,7 +12,8 @@ interface Props {
 const SCHEDULE_DAYS = 60;
 const MAX_PASSENGERS = 6;
 
-export function SearchForm({ airports, initial, onSearch }: Props) {
+// Memoized: re-renders only when airports or the submitted query change, not on result updates.
+export const SearchForm = memo(function SearchForm({ airports, initial, onSearch }: Props) {
   const [q, setQ] = useState(initial);
   const set = (patch: Partial<SearchQuery>) => setQ((cur) => ({ ...cur, ...patch }));
   const minDate = today();
@@ -50,4 +51,4 @@ export function SearchForm({ airports, initial, onSearch }: Props) {
       {valid && stale && <p className="form-hint stale">Search to update the flights below.</p>}
     </form>
   );
-}
+});

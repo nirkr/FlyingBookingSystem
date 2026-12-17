@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import type { Flight, FlightState, SeatID, SeatStatus } from "../types";
 
 interface Props {
@@ -68,25 +68,60 @@ function useChangedSeats(seats: FlightState | null) {
   return changed;
 }
 
-// Cabin landmarks are drawn from the row count: doors at both ends, over-wing exits mid-cabin.
-function landmarks(rows: number) {
-  const wingFrom = Math.round(rows * 0.4);
-  const wingTo = Math.round(rows * 0.65);
-  return { wing: (row: number) => row >= wingFrom && row <= wingTo, exit: (row: number) => row === wingFrom };
+// The over-wing exit row sits a little behind mid-cabin.
+const exitRow = (rows: number) => Math.round(rows * 0.4);
+
+interface SeatProps {
+  id: SeatID;
+  cls: SeatClass;
+  col: string;
+  label: string;
+  flash: boolean;
+  disabled: boolean;
+  onToggle: (seat: SeatID) => void;
 }
 
+// Memoized so a live update re-renders only the seats whose state changed.
+const Seat = memo(function Seat({ id, cls, col, label, flash, disabled, onToggle }: SeatProps) {
+  return (
+    <button title={label} aria-label={label} className={`seat ${cls}${flash ? " flash" : ""}`}
+      disabled={disabled} onClick={() => onToggle(id)}>
+      <SeatIcon cls={cls} col={col} />
+    </button>
+  );
+});
+
 export function SeatMap({ flight, seats, orderId, selected, editable, onToggle }: Props) {
-  const rows = Array.from({ length: flight.rows }, (_, i) => i + 1);
+  const rows = useMemo(() => Array.from({ length: flight.rows }, (_, i) => i + 1), [flight.rows]);
   const changed = useChangedSeats(seats);
-  const { wing, exit } = landmarks(flight.rows);
-  const count = (status: SeatStatus) => seats ? Object.values(seats.seats).filter((s) => s.status === status).length : null;
-  const counts: Partial<Record<SeatClass, number | null>> = { available: count("AVAILABLE"), held: count("HELD"), booked: count("BOOKED") };
+  const exit = exitRow(flight.rows);
+  const counts = useMemo(() => {
+    const by: Record<SeatStatus, number> = { AVAILABLE: 0, HELD: 0, BOOKED: 0 };
+    for (const s of Object.values(seats?.seats ?? {})) by[s.status]++;
+    return { available: by.AVAILABLE, held: by.HELD, booked: by.BOOKED } as Partial<Record<SeatClass, number>>;
+  }, [seats]);
+  const total = rows.length * flight.columns.length;
+  const aisleAt = flight.columns.indexOf(AISLE_AFTER) + 1;
+  const left = flight.columns.slice(0, aisleAt);
+  const right = flight.columns.slice(aisleAt);
+
+  const seat = (row: number, col: string) => {
+    const id = `${row}${col}`;
+    const cls = seatClass(seats, id, orderId, selected);
+    const flash = changed.has(id);
+    // The version key restarts the flash animation on just the changed seat.
+    return (
+      <Seat key={flash ? `${id}@${seats?.version}` : id} id={id} cls={cls} col={col} flash={flash}
+        label={`${id} · ${seatPosition(flight, id)} · ${LEGEND[cls].label}: ${LEGEND[cls].hint}`}
+        disabled={!editable || TAKEN.includes(cls)} onToggle={onToggle} />
+    );
+  };
 
   return (
     <div className="seatmap">
       <aside className="legend">
         <span className={seats ? "live on" : "live"}>
-          {seats ? `Live · ${counts.available} of ${rows.length * flight.columns.length} seats free` : "Connecting…"}
+          {seats ? `Live · ${counts.available} of ${total} seats free` : "Connecting…"}
         </span>
         {([["You can pick", ["available", "selected", "mine"]], ["Taken", TAKEN]] as const).map(([group, classes]) => (
           <div key={group} className="legend-group">
@@ -95,7 +130,7 @@ export function SeatMap({ flight, seats, orderId, selected, editable, onToggle }
               <div key={cls} className="legend-item">
                 <i className={`seat ${cls}`}><SeatIcon cls={cls} col="A" /></i>
                 <div>
-                  <strong>{LEGEND[cls].label}{counts[cls] != null && <em>{counts[cls]}</em>}</strong>
+                  <strong>{LEGEND[cls].label}{seats && counts[cls] != null && <em>{counts[cls]}</em>}</strong>
                   <span>{LEGEND[cls].hint}</span>
                 </div>
               </div>
@@ -103,34 +138,19 @@ export function SeatMap({ flight, seats, orderId, selected, editable, onToggle }
           </div>
         ))}
       </aside>
-      <div className="plane">
-        <div className="nose">Front</div>
-        <div className="facilities"><span>Galley</span><span>WC</span></div>
-        <div className="cols">
-          <span className="rownum" />
-          {flight.columns.map((c) => <span key={c} className={c === AISLE_AFTER ? "col aisle" : "col"}>{c}</span>)}
-          <span className="rownum" />
+      <div className="plane" aria-label={`Seat map, ${flight.number}`}>
+        <div className="cabin-row cols" aria-hidden>
+          <div className="block">{left.map((c) => <span key={c} className="col">{c}</span>)}</div>
+          <span className="aisle" />
+          <div className="block">{right.map((c) => <span key={c} className="col">{c}</span>)}</div>
         </div>
         {rows.map((row) => (
-          <div key={row} className={`row${wing(row) ? " wing" : ""}${exit(row) ? " exit" : ""}`}>
-            <span className="rownum">{row}</span>
-            {flight.columns.map((col) => {
-              const id = `${row}${col}`;
-              const cls = seatClass(seats, id, orderId, selected);
-              const flash = changed.has(id);
-              const label = `${id} · ${seatPosition(flight, id)} · ${LEGEND[cls].label}: ${LEGEND[cls].hint}`;
-              return (
-                <button key={flash ? `${id}@${seats?.version}` : id} title={label} aria-label={label}
-                  className={`seat ${cls}${col === AISLE_AFTER ? " aisle" : ""}${flash ? " flash" : ""}`}
-                  disabled={!editable || TAKEN.includes(cls)} onClick={() => onToggle(id)}>
-                  <SeatIcon cls={cls} col={col} />
-                </button>
-              );
-            })}
-            <span className="rownum">{row}</span>
+          <div key={row} className={row === exit ? "cabin-row exit" : "cabin-row"}>
+            <div className="block">{left.map((col) => seat(row, col))}</div>
+            <span className="aisle">{row}</span>
+            <div className="block">{right.map((col) => seat(row, col))}</div>
           </div>
         ))}
-        <div className="facilities"><span>WC</span><span>Galley</span></div>
       </div>
     </div>
   );

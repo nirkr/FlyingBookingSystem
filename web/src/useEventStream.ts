@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { parseEvent } from "./api";
 import type { ApiError } from "./types";
 
@@ -6,6 +6,8 @@ import type { ApiError } from "./types";
 export function useEventStream<T>(url: string | null, isDone: (value: T) => boolean = () => false) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const done = useRef(isDone);
+  useEffect(() => { done.current = isDone; });
 
   useEffect(() => {
     setData(null);
@@ -15,14 +17,13 @@ export function useEventStream<T>(url: string | null, isDone: (value: T) => bool
     source.addEventListener("update", (e) => {
       const value = parseEvent<T>(e);
       setData(value);
-      if (isDone(value)) source.close();
+      if (done.current(value)) source.close();
     });
     source.addEventListener("failure", (e) => {
       setError(parseEvent<ApiError>(e).error);
       source.close();
     });
     return () => source.close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- isDone is a pure predicate
   }, [url]);
 
   return { data, error };

@@ -8,13 +8,19 @@ interface Props {
   onRestart: () => void;
 }
 
+const TITLES: Partial<Record<OrderState["status"], string>> = {
+  CONFIRMED: "You're booked!",
+  EXPIRED: "Your hold expired",
+  CANCELLED: "Booking cancelled",
+};
+
 // Final screen: confirmation, payment failure or expired hold.
 export function Outcome({ order, flight, onRestart }: Props) {
   const confirmed = order.status === "CONFIRMED";
   return (
     <section className={`card outcome ${confirmed ? "ok" : "bad"}`}>
       <div className="outcome-icon">{confirmed ? "✓" : "!"}</div>
-      <h2>{confirmed ? "You're booked!" : order.status === "EXPIRED" ? "Your hold expired" : "Payment failed"}</h2>
+      <h2>{TITLES[order.status] ?? "Payment failed"}</h2>
       {confirmed ? (
         <p>Confirmation <strong className="code">{order.confirmationCode}</strong> · {money(order.total)} paid · seats {order.seats.join(", ")}</p>
       ) : (

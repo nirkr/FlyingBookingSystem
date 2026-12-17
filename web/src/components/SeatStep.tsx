@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { money, plural } from "../format";
 import type { Flight, FlightState, OrderState, SeatID } from "../types";
@@ -25,13 +25,19 @@ export function SeatStep({ flight, passengers, order, orderId, busy, run, onOrde
   const seatMap = useEventStream<FlightState>(api.seatEventsUrl(flight.id));
   const [selected, setSelected] = useState<SeatID[]>(order?.seats ?? []);
   // A seat someone else grabs drops out of the pick live, before the server would reject it.
-  const picked = selected.filter((id) => isPickable(seatMap.data, id, orderId));
-  const lost = selected.filter((id) => !picked.includes(id));
+  const picked = useMemo(() => selected.filter((id) => isPickable(seatMap.data, id, orderId)), [selected, seatMap.data, orderId]);
+  const lost = useMemo(() => selected.filter((id) => !picked.includes(id)), [selected, picked]);
   const held = order?.seats ?? [];
 
+  // Latest pickable set, read by a stable toggle so memoized seats don't re-render on every pick.
+  const pickedRef = useRef(picked);
+  useEffect(() => { pickedRef.current = picked; }, [picked]);
+
   // At the passenger limit a new pick replaces the oldest one.
-  const toggle = (seat: SeatID) =>
-    setSelected(picked.includes(seat) ? picked.filter((s) => s !== seat) : [...picked, seat].slice(-passengers));
+  const toggle = useCallback((seat: SeatID) => {
+    const cur = pickedRef.current;
+    setSelected(cur.includes(seat) ? cur.filter((s) => s !== seat) : [...cur, seat].slice(-passengers));
+  }, [passengers]);
 
   const proceed = async () => {
     const ok = await run(async () => {

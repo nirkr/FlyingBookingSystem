@@ -1,7 +1,7 @@
 // Mirrors server/internal/booking/types.go.
 export type SeatID = string;
 export type SeatStatus = "AVAILABLE" | "HELD" | "BOOKED";
-export type OrderStatus = "CREATED" | "SEATS_HELD" | "PAYING" | "CONFIRMED" | "PAYMENT_FAILED" | "EXPIRED";
+export type OrderStatus = "CREATED" | "SEATS_HELD" | "PAYING" | "CONFIRMED" | "PAYMENT_FAILED" | "EXPIRED" | "CANCELLED";
 
 export interface Airport {
   code: string;
@@ -58,6 +58,6 @@ export interface ApiError {
   taken?: SeatID[];
 }
 
-export const isFinal = (s: OrderStatus) => s === "CONFIRMED" || s === "PAYMENT_FAILED" || s === "EXPIRED";
+export const isFinal = (s: OrderStatus) => s === "CONFIRMED" || s === "PAYMENT_FAILED" || s === "EXPIRED" || s === "CANCELLED";
 
 export const isEditable = (s: OrderStatus) => s === "CREATED" || s === "SEATS_HELD";
