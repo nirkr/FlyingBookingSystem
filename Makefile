@@ -1,4 +1,4 @@
-.PHONY: test vet temporal worker server web dev up down e2e e2e-ui demo seed journeys check
+.PHONY: test vet temporal worker server web dev up down e2e e2e-ui demo seed journeys check video
 
 test:
 	cd server && go test ./...
@@ -56,3 +56,7 @@ journeys:
 # Build the stack and run every test layer (Go, api.sh, Playwright); see test.sh flags.
 check:
 	./test.sh
+
+# Re-records docs/media/demo.mp4 against the running stack (~70 s).
+video:
+	node e2e/video/record.mts

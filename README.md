@@ -6,7 +6,7 @@ Seat booking for flights. Users hold seats for 15 minutes (each seat change rest
 |---|---|
 | [docs/design.html](docs/design.html) | Design document |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Every design decision and why |
-| [docs/media/demo.mp4](docs/media/demo.mp4) | Demo video |
+| [docs/media/demo.mp4](docs/media/demo.mp4) | 53 s demo: search, live seat map, declined payment with retries in the trace, then a booking (`make video` re-records it) |
 
 ## Scope
 
