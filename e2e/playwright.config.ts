@@ -4,9 +4,8 @@ import { defineConfig } from "@playwright/test";
 const demo = !!process.env.DEMO;
 
 export default defineConfig({
-  // cases: one behaviour each (tests/); rules: one spec rule each, R-01…R-08 (rules/); journeys: traveller stories (journeys/).
+  // rules: one spec rule each, R-01…R-08; journeys: traveller stories that cross rules, J1…J5.
   projects: [
-    { name: "cases", testDir: "./tests" },
     { name: "rules", testDir: "./rules" },
     { name: "journeys", testDir: "./journeys" },
   ],

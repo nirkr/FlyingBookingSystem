@@ -1,11 +1,11 @@
-import { expect, orderState, test, type Traveller } from "../tests/kit";
+import { expect, orderState, test, type Traveller } from "../kit";
 import { seedFlights } from "../seed.mts";
 import { busyFlight, freeWindowSeats } from "./helpers";
 
 // Short holds so the two window seats free up again soon after the test.
 const HOLD = 30;
 
-test("J3 · Two travellers race for the last window seats on a busy flight", async ({ open, request }) => {
+test("J2 · Two travellers race for the last window seats on a busy flight", async ({ open, request }) => {
   const flight = await busyFlight(request);
   await test.step("Busy flight is seeded (idempotent)", async () => { await seedFlights([flight]); });
   await expect.poll(() => freeWindowSeats(request, flight.id), { timeout: (HOLD + 15) * 1000, message: "two window seats free" }).toHaveLength(2);

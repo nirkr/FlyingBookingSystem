@@ -1,4 +1,4 @@
-import { demo, expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../tests/kit";
+import { demo, expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../kit";
 import { traceTexts } from "./api";
 
 // 15 min in the spec; the API accepts holdSeconds (min 5), injected into the UI's POST /api/orders.

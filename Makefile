@@ -41,7 +41,7 @@ e2e:
 e2e-ui:
 	cd e2e && npm install --silent && npx playwright test
 
-# Headed, slowed-down run with two side-by-side windows for the race cases.
+# Headed, slowed-down run of every browser test (rules, then journeys).
 demo:
 	cd e2e && npm install --silent && npm run demo
 
@@ -53,7 +53,7 @@ seed:
 journeys:
 	cd e2e && npm install --silent && npm run journeys
 
-# Build the stack and run every test layer (Go, api.sh, Playwright); see test.sh flags.
+# Build the stack and run every test layer (Go, api.sh smoke, Playwright); see test.sh flags.
 check:
 	./test.sh
 

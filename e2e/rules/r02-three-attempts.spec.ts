@@ -1,4 +1,4 @@
-import { expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../tests/kit";
+import { expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../kit";
 import { traceTexts } from "./api";
 
 test("R-02 · 3 retry attempts: 00000 is declined 3 times → PAYMENT_FAILED, seat released", async ({ open, request }) => {

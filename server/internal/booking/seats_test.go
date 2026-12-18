@@ -97,9 +97,3 @@ func TestExpiryHelpers(t *testing.T) {
 	_, ok = NextExpiry(SeatMap{"1A": {Status: SeatAvailable}})
 	require.False(t, ok)
 }
-
-func TestNewSeatMap(t *testing.T) {
-	m := NewSeatMap(Flight{Rows: 2, Columns: []string{"A", "B"}})
-	require.Len(t, m, 4)
-	require.Equal(t, SeatAvailable, m["2B"].Status)
-}

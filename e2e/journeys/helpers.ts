@@ -1,5 +1,5 @@
 import type { APIRequestContext } from "@playwright/test";
-import { expect, type Flight } from "../tests/kit";
+import { expect, type Flight } from "../kit";
 import { BUSY, isWindow, isoDay, SEED_ROUTES, type Flight as SeedFlight } from "../seed.mts";
 
 type Seats = Record<string, { status: string }>;

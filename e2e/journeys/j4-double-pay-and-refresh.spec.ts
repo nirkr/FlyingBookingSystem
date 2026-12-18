@@ -1,6 +1,6 @@
-import { expect, freeSeats, orderState, randomFlight, test } from "./kit";
+import { expect, freeSeats, orderState, randomFlight, test } from "../kit";
 
-test("E2E-08 · Double pay and refresh are safe: one charge, booking survives", async ({ open, request }) => {
+test("J4 · Double pay and refresh are safe: one charge, booking survives", async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice");

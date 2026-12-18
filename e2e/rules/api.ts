@@ -1,5 +1,5 @@
 import type { APIRequestContext } from "@playwright/test";
-import { expect } from "../tests/kit";
+import { expect } from "../kit";
 
 // newOrder creates an order on the flight; holdSeconds shortens the 15 min hold (min 5 s).
 export async function newOrder(request: APIRequestContext, flightId: string, holdSeconds?: number): Promise<string> {

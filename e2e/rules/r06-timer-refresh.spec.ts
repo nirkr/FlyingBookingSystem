@@ -1,4 +1,4 @@
-import { demo, expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../tests/kit";
+import { demo, expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../kit";
 
 // 15 min in the spec; a few seconds here. Demo mode needs room for the banner pauses.
 const HOLD = demo ? 16 : 8;

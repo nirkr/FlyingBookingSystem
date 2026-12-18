@@ -1,4 +1,4 @@
-import { expect, orderState, seatStatus, test } from "../tests/kit";
+import { expect, orderState, seatStatus, test } from "../kit";
 import { seatsTogether, seededFlight } from "./helpers";
 
 test("J1 · Family of three books seats side by side and pays", async ({ open, request }) => {
@@ -11,6 +11,7 @@ test("J1 · Family of three books seats side by side and pays", async ({ open, r
   await mom.pickSeats(seats);
   await mom.step(`Three seats in a row: ${seats.join(", ")}`, () => expect(mom.continueButton()).toHaveText(new RegExp(seats.join(", "))));
   await mom.holdAndContinue();
+  await mom.step("Hold countdown starts near 15:00", async () => expect(await mom.holdSecondsLeft()).toBeGreaterThan(14 * 60));
   await mom.step("Review: 3 adults, total is 3 × fare", async () => {
     const order = await orderState(request, mom.orderId!);
     expect(order.seats.sort()).toEqual([...seats].sort());

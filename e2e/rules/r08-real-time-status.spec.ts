@@ -1,4 +1,4 @@
-import { expect, freeSeats, randomFlight, test } from "../tests/kit";
+import { expect, freeSeats, randomFlight, test } from "../kit";
 
 test("R-08 · Real-time status: live countdown, PAYING, then the final status pushed over SSE without a reload", async ({ open, request }) => {
   const flight = await randomFlight(request);

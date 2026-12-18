@@ -1,4 +1,4 @@
-import { demo, expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../tests/kit";
+import { demo, expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../kit";
 import { traceTexts } from "./api";
 
 test("R-03 · 10-second timeout: 99999 hangs, each attempt cut at 3 s, gives up at 10 s → PAYMENT_FAILED", async ({ open, request }) => {

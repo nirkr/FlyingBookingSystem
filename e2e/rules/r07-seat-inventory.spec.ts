@@ -1,4 +1,4 @@
-import { expect, freeSeats, randomFlight, test } from "../tests/kit";
+import { expect, freeSeats, randomFlight, test } from "../kit";
 import { holdSeats, newOrder } from "./api";
 
 const RACERS = 12;

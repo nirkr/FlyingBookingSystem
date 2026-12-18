@@ -21,7 +21,7 @@ Flight seat booking on Temporal: Go REST server, Go worker, React web app. Spec:
 | `server/internal/seed` | Generated flight schedule and search |
 | `server/cmd/server`, `server/cmd/worker` | Entry points |
 | `web` | React app, the client (see `web/CLAUDE.md`) |
-| `e2e` | `api.sh` (curl checks) and Playwright browser tests (`PLAN.md`) |
+| `e2e` | `api.sh` (curl smoke) and Playwright browser tests (`PLAN.md`) |
 
 ## Temporal rules
 - Workflow code: no `time.Now`, `rand`, goroutines, channels, I/O or env reads. Use `workflow.Now`, `workflow.Go`, `workflow.Await` and activities.

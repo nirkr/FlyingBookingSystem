@@ -1,9 +1,9 @@
 import { execSync } from "node:child_process";
-import { expect, freeSeats, randomFlight, test } from "./kit";
+import { expect, freeSeats, randomFlight, test } from "../kit";
 
 const compose = (cmd: string) => execSync(`docker compose ${cmd}`, { cwd: `${__dirname}/../..`, stdio: "ignore" });
 
-test("E2E-09 · Worker outage: pay while the worker is down, order completes after restart", async ({ open, request }) => {
+test("J5 · Worker outage: pay while the worker is down, order completes after restart", async ({ open, request }) => {
   test.skip(!process.env.E2E_WORKER_OUTAGE, "opt-in: npm run outage (stops the shared worker)");
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);

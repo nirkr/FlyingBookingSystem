@@ -58,17 +58,12 @@ func TestOrderWorkflow(t *testing.T) {
 		wantEnd    time.Duration
 		wantCalls  map[string]int
 	}{
-		{name: "happy path confirms",
-			steps:      []step{seats("1A", "1B").after(time.Second), pay("12345").after(2 * time.Second)},
-			probes:     []probe{{1500 * time.Millisecond, booking.OrderSeatsHeld}},
+		{name: "happy path confirms; total follows the last seat change",
+			steps:      []step{seats("1A", "1B", "2A").after(time.Second), seats("1A", "1B").after(2 * time.Second), pay("12345").after(3 * time.Second)},
+			probes:     []probe{{2500 * time.Millisecond, booking.OrderSeatsHeld}},
 			wantStatus: booking.OrderConfirmed,
 			wantTotal:  2 * testFare,
-			wantCalls:  map[string]int{"FlightReplaceHold": 2, "ValidatePaymentCode": 1, "ChargeUser": 1, "FlightConfirmSeats": 1, "SendConfirmation": 1, "FlightReleaseSeats": 0}},
-
-		{name: "total follows the held seats",
-			steps:      []step{seats("1A", "1B", "2A").after(time.Second), seats("2B").after(2 * time.Second)},
-			wantStatus: booking.OrderExpired,
-			wantTotal:  testFare},
+			wantCalls:  map[string]int{"FlightReplaceHold": 3, "ValidatePaymentCode": 1, "ChargeUser": 1, "FlightConfirmSeats": 1, "SendConfirmation": 1, "FlightReleaseSeats": 0}},
 
 		{name: "untouched hold expires and releases seats",
 			steps:      []step{seats("1A").after(time.Second)},

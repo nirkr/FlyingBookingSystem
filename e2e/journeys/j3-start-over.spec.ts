@@ -1,7 +1,7 @@
-import { expect, freeSeats, orderState, seatStatus, test } from "../tests/kit";
+import { expect, freeSeats, orderState, seatStatus, test } from "../kit";
 import { seededFlight } from "./helpers";
 
-test("J6 · Start over with seats held releases them at once", async ({ open, request }) => {
+test("J3 · Start over with seats held releases them at once", async ({ open, request }) => {
   const flight = await seededFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice", "left");
