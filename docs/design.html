@@ -361,23 +361,38 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    </div>
   </div>
 
-  <h3>3.2 Activities: the only way out of a workflow</h3>
+  <h3>3.2 Activities: how a workflow reaches the outside</h3>
+  <p class="muted">All six are called by OrderWorkflow. FlightWorkflow calls none: it only answers Updates. The flight calls go through an activity because a workflow can't send an Update to another workflow; an activity can, as a client.</p>
   <div class="scroll"><table class="matrix">
-   <thead><tr><th>Activity</th><th>Does</th><th>Retries</th><th>Why a retry is safe</th></tr></thead>
+   <thead><tr><th>Activity</th><th>Calls</th><th>When</th><th>Retries</th><th>Why a retry is safe</th></tr></thead>
    <tbody>
-    <tr><td class="m">FlightReplaceHold<br>FlightConfirmSeats<br>FlightReleaseSeats</td><td>Send an Update to the flight. A workflow can't update another workflow; an activity can, as a client.</td><td>Until done; "seat taken" stops at once</td><td>UpdateID = order + activity ID, so Temporal applies it once</td></tr>
-    <tr><td class="m">ValidatePaymentCode</td><td>Simulated gateway; declines 15% of attempts</td><td>3 attempts · 3 s each · 10 s in total</td><td>Checking a code changes nothing</td></tr>
-    <tr><td class="m">ChargeUser</td><td>Charges; returns the booking reference FB-xxxx</td><td>Until done</td><td>Keyed by order ID: a retry never charges twice</td></tr>
-    <tr><td class="m">SendConfirmation</td><td>Sends the confirmation message</td><td>Until done</td><td>A failure leaves the order CONFIRMED</td></tr>
+    <tr><td class="m">FlightReplaceHold</td><td>FlightWorkflow (Update)</td><td>Seats change; again at Pay, to pin the hold</td><td>Until done; “seat taken” stops at once</td><td>Fixed Update ID: applied once</td></tr>
+    <tr><td class="m">FlightConfirmSeats</td><td>FlightWorkflow (Update)</td><td>After the charge: HELD → BOOKED</td><td>Until done</td><td>Fixed Update ID: applied once</td></tr>
+    <tr><td class="m">FlightReleaseSeats</td><td>FlightWorkflow (Update)</td><td>Expired, cancelled or payment failed</td><td>Until done</td><td>Fixed Update ID: applied once</td></tr>
+    <tr><td class="m">ValidatePaymentCode</td><td>Payment gateway</td><td>Pay; declines 15% of attempts</td><td>3 attempts · 3 s each · 10 s total</td><td>Checking a code changes nothing</td></tr>
+    <tr><td class="m">ChargeUser</td><td>Payment gateway</td><td>Code approved; returns FB-xxxx</td><td>Until done</td><td>Keyed by order ID: never charges twice</td></tr>
+    <tr><td class="m">SendConfirmation</td><td>Notifier</td><td>Seats are BOOKED</td><td>Until done</td><td>A failure leaves the order CONFIRMED</td></tr>
    </tbody>
   </table></div>
 
   <h3>3.3 HTTP interfaces</h3>
+  <p class="muted">The browser calls the Go server through nginx (<code>/api</code>). The server keeps no order state: each route is one Temporal call.</p>
   <div class="scroll"><table class="matrix">
-   <thead><tr><th>Kind</th><th>Routes</th><th>Behaviour</th></tr></thead>
+   <thead><tr><th>Route</th><th>Does</th><th>Temporal call</th><th>Returns</th></tr></thead>
    <tbody>
-    <tr><th>REST</th><td class="m">GET /api/flights · GET /api/flights/{id}/seats · POST /api/orders · PUT /api/orders/{id}/seats · POST …/pay · POST …/cancel</td><td>Each write is one Update and waits for its result. 400 bad input · 409 taken or wrong state · 410 expired</td></tr>
-    <tr><th>SSE</th><td class="m">/api/orders/{id}/events · /api/flights/{id}/seats/events · /api/orders/{id}/trace</td><td>Server queries every 500 ms and sends only when <code>version</code> moves; 15 s ping; the order stream closes at a final status</td></tr>
+    <tr class="grp"><td colspan="4">REST · one request, one answer</td></tr>
+    <tr><td class="m">GET /api/airports</td><td>Airport list</td><td>None (static)</td><td>200</td></tr>
+    <tr><td class="m">GET /api/flights</td><td>Search flights</td><td>None (generated schedule)</td><td>200</td></tr>
+    <tr><td class="m">GET /api/flights/{id}/seats</td><td>Seat map</td><td>Query GetSeatMap</td><td>200</td></tr>
+    <tr><td class="m">POST /api/orders</td><td>Start an order</td><td>Start OrderWorkflow (and the flight's, if not running)</td><td>201 {orderId}</td></tr>
+    <tr><td class="m">GET /api/orders/{id}</td><td>Order status</td><td>Query GetStatus</td><td>200</td></tr>
+    <tr><td class="m">PUT /api/orders/{id}/seats</td><td>Pick or change seats</td><td>Update UpdateSeats</td><td>200 · 409 taken · 410 expired</td></tr>
+    <tr><td class="m">POST /api/orders/{id}/pay</td><td>Pay with the code</td><td>Update Pay</td><td>202 · 400 bad code · 409 wrong state</td></tr>
+    <tr><td class="m">POST /api/orders/{id}/cancel</td><td>Start over</td><td>Update Cancel</td><td>200 · 409 wrong state</td></tr>
+    <tr class="grp"><td colspan="4">SSE · server pushes; asks Temporal every 500 ms, sends only when <code>version</code> changes, 15 s ping</td></tr>
+    <tr><td class="m">GET /api/orders/{id}/events</td><td>Live order status</td><td>Query GetStatus</td><td>Closes at a final status</td></tr>
+    <tr><td class="m">GET /api/flights/{id}/seats/events</td><td>Live seat map</td><td>Query GetSeatMap</td><td>Stays open</td></tr>
+    <tr><td class="m">GET /api/orders/{id}/trace</td><td>Admin trace panel</td><td>Read workflow history</td><td>Closes when the workflow ends</td></tr>
    </tbody>
   </table></div>
 
