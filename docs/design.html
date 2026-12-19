@@ -420,18 +420,16 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
       <tr><th>Browser memory</th><td>Current step, orderId, last pushed state</td><td>The UI</td></tr>
      </tbody>
     </table></div>
-    <p class="callout">A <b>Query</b> reads worker memory and writes nothing. A rejected <b>Update</b> writes nothing. An <b>activity</b> writes only its final result, with the attempt number.</p>
+    
    </div>
-  <h4>The events that matter</h4>
-  <div class="scroll"><table class="matrix">
-   <thead><tr><th>Event</th><th>Written when</th><th>Example</th><th>On replay</th></tr></thead>
+  <h4>What each step writes, and what replay does with it</h4>
+  <div class="scroll narrow"><table class="matrix slim">
+   <thead><tr><th>Step</th><th>Written to history</th><th>On replay</th></tr></thead>
    <tbody>
-    <tr><td class="m">WorkflowExecutionStarted</td><td>Server starts the workflow</td><td>Order: <code>{orderId, flightId, fare, hold 15m}</code> · Flight: its seat map</td><td>Code starts again from this input</td></tr>
-    <tr><td class="m">UpdateAccepted / Completed</td><td>An Update passed its validator / its handler returned</td><td>Flight: <code>ReplaceHold {orderId, seats ["6C","6D"], holdUntil}</code></td><td>Handler runs again with the same input; this is how the seat map is rebuilt</td></tr>
-    <tr><td class="m">ActivityTaskScheduled / Completed</td><td>Code called an activity / it finished</td><td>Order: <code>ChargeUser → "FB-5EB4D8F1"</code></td><td>Not run again: the saved result is handed back</td></tr>
-    <tr><td class="m">TimerStarted / Fired</td><td>Code waits / Temporal's clock fires, no worker needed</td><td>Order: <code>15m</code> hold · Flight: sweep until the next <code>holdUntil</code></td><td>Same timer, same point in the code</td></tr>
-    <tr><td class="m">ContinuedAsNew</td><td>Flight history got long</td><td>Whole seat map as the next run's input</td><td>Next run starts from that map</td></tr>
-    <tr><td class="m">WorkflowExecutionCompleted</td><td>Order finished</td><td><code>{status: "CONFIRMED"}</code></td><td>History closed; kept for the retention period</td></tr>
+    <tr><th>Query <small>GetStatus, GetSeatMap</small></th><td>Nothing</td><td>Nothing to replay; it only reads memory</td></tr>
+    <tr><th>Update <small>UpdateSeats, Pay, ReplaceHold…</small></th><td>Accepted + completed, with its input. A rejected one writes nothing</td><td>The handler runs again, which is how the seat map is rebuilt</td></tr>
+    <tr><th>Activity <small>ChargeUser, ValidatePaymentCode…</small></th><td>Its final result, with the attempt number</td><td>Not run again: the saved result is reused, so no double charge</td></tr>
+    <tr><th>Timer <small>15-min hold, flight sweep</small></th><td>Started, then fired</td><td>Resumes at the same point; it fires even if no worker was up</td></tr>
    </tbody>
   </table></div>
   <h4>What survives a restart</h4>
