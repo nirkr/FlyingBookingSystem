@@ -594,11 +594,11 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    <tbody>
     <tr><td class="v">R‑01</td><td>5-digit code</td><td>API: 9 bad codes, then <code>12345</code></td><td>Each 400; only <code>12345</code> reaches ValidatePaymentCode</td></tr>
     <tr><td class="v">R‑02</td><td>3 retry attempts</td><td>Browser: pay <code>00000</code></td><td>Attempts 1–3 declined → PAYMENT_FAILED, seat freed</td></tr>
-    <tr><td class="v">R‑03</td><td>10 s timeout</td><td>Browser: pay <code>99999</code></td><td>Each attempt cut at 3 s; gives up at ~10 s (server clock 9.5–10.8 s)</td></tr>
+    <tr><td class="v">R‑03</td><td>10 s timeout</td><td>Browser: pay <code>99999</code></td><td>Each attempt cut at 3 s; gives up at ~10 s. No expiry mid-payment; seat change and cancel get 409</td></tr>
     <tr><td class="v">R‑04</td><td>15% failure</td><td>API: 40 payments, attempts read from history</td><td>Decline rate per attempt in 2–35%</td></tr>
-    <tr><td class="v">R‑05</td><td>15-min hold, auto-release</td><td>6 s hold; a second window watches</td><td>EXPIRED; seat frees live on the other map</td></tr>
+    <tr><td class="v">R‑05</td><td>15-min hold, auto-release</td><td>6 s hold; a second window watches</td><td>EXPIRED; seat frees live on the other map. Pay or re-hold after expiry gets 409</td></tr>
     <tr><td class="v">R‑06</td><td>Timer refresh</td><td>8 s hold; change seat halfway</td><td>Alive past the first deadline; expires at the new one</td></tr>
-    <tr><td class="v">R‑07</td><td>Seat inventory</td><td>API: 12 orders race one seat</td><td>Exactly one 200, 11 × 409</td></tr>
+    <tr><td class="v">R‑07</td><td>Seat inventory</td><td>API: 12 orders race one seat; overlapping seat pairs race</td><td>Exactly one 200, 11 × 409; pairs are all or nothing</td></tr>
    </tbody>
   </table></div>
   <h3>E2E: journeys</h3>
@@ -608,7 +608,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     <tr><td class="v">J1</td><td>Family of 3, seats side by side</td><td>Happy path end to end: total = 3 × fare, confirmation code, seats BOOKED. Also proves real-time status: countdown ticks, PAYING, booking over SSE with no reload</td></tr>
     <tr><td class="v">J2</td><td>Two windows race for the last window seat</td><td>The loser sees "just taken" live and recovers</td></tr>
     <tr><td class="v">J3</td><td>Start over with seats held</td><td>Cancel frees the seat at once, live on another window</td></tr>
-    <tr><td class="v">J4</td><td>Double-click Pay, second Pay, reload</td><td>One charge; booking survives a reload</td></tr>
+    <tr><td class="v">J4</td><td>Double-click Pay, second Pay, reload</td><td>One charge; booking survives a reload; cancel after confirm gets 409</td></tr>
     <tr><td class="v">J5</td><td>Worker stopped mid-payment (runs last, alone)</td><td>Temporal durability: the order confirms after restart</td></tr>
    </tbody>
   </table></div>
