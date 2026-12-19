@@ -71,6 +71,8 @@ nav a:hover,nav a:focus-visible{border-color:var(--accent);color:var(--accent)}
 .blocks div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-size:14px;box-shadow:var(--shadow);position:relative;overflow:hidden;color:var(--soft)}
 .blocks div::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--c,var(--accent))}
 .blocks b{display:block;margin-bottom:6px;color:var(--ink);font-weight:650}
+.why{margin:8px 0 0;padding-left:18px;display:grid;gap:6px;font-size:14.5px;color:var(--soft)}
+.why b{color:var(--ink)}
 .blocks ul{margin:0;padding-left:16px;display:grid;gap:3px}
 h4{font-size:14px;font-weight:650;margin:24px 0 10px;color:var(--ink)}
 @media (max-width:1000px){.blocks{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -487,8 +489,13 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    </tbody>
   </table></div>
 
-  <h4>Two clocks guard a held seat</h4>
-  <p class="muted">The order's clock is the rule the user sees. The flight's <code>holdUntil</code> is a later backup that only matters if the order dies without releasing or booking.</p>
+  <h4>Why a held seat has two deadlines</h4>
+  <ul class="why narrow">
+   <li><b>The problem:</b> the order workflow frees its seats when its 15-min clock fires. If that workflow dies or is terminated first, nobody frees them, and the seats stay held forever.</li>
+   <li><b>The fix:</b> every hold the order sends to the flight carries a second deadline, <code>holdUntil</code>. The flight frees any seat whose <code>holdUntil</code> has passed, on its own.</li>
+   <li><b>Why +2 min:</b> the order's clock must always win. The margin leaves time for a Pay sent in the last second to pin the hold before the flight's backup could fire.</li>
+  </ul>
+  <p class="muted" style="margin-top:14px">Example: seats picked at 10:00, changed at 10:05 (both deadlines move), Pay at 10:19 (the order clock stops and the flight's deadline is removed).</p>
   <figure class="map narrow" style="margin-top:14px">
    <svg viewBox="0 0 900 250" role="img" aria-label="Timeline from 10:00 to 10:25. The order picks a seat at 10:00 and changes it at 10:05, which resets both clocks: the order's expiresAt to 10:20 and the flight's holdUntil to 10:22. At 10:19 the user pays: the order clock freezes and the flight hold is pinned with no deadline.">
     <g stroke="currentColor" stroke-width="2" fill="none">
@@ -522,7 +529,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
   </figure>
   <div class="rules narrow">
    <div><b>Order clock · expiresAt</b>15 minutes, reset on every seat change, frozen at Pay. When it fires, the order releases its own seats.</div>
-   <div class="br"><b>Flight hold · holdUntil = expiresAt + 2 min</b>Sent with every seat change. Only used if the order died: the flight's sweep frees the seat. The 2 minutes cover a Pay in the last second.</div>
+   <div class="br"><b>Flight hold · holdUntil = expiresAt + 2 min</b>Sent with every seat change. Used only if the order died: the flight's sweep frees the seat.</div>
    <div class="mg"><b>Pinned at Pay</b>The deadline is removed before any money moves, so the seats can't be lost mid-payment. The order always ends by booking or releasing them.</div>
   </div>
 
