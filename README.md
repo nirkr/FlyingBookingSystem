@@ -2,11 +2,75 @@
 
 Seat booking for flights. Users hold seats for 15 minutes (each seat change restarts the timer) and pay with a 5-digit code. Validation fails 15% of the time and is retried up to 3 times within a 10 s budget. The page shows seat map, countdown and order status live.
 
-| Doc | What |
+## For the reviewer
+
+| Step | Command | Then |
+|---|---|---|
+| 1. Run the app | `docker compose up --build` | Open http://localhost:8080 and book a flight |
+| 2. Run all tests | `./test.sh` | PASS/FAIL per layer, ~1.5 min warm |
+| 3. Read the design | [docs/design.html](docs/design.html) | Decisions, architecture, timers, tests |
+
+Also: [docs/DECISIONS.md](docs/DECISIONS.md) (every decision and why) · [docs/media/demo.mp4](docs/media/demo.mp4) (53 s demo).
+
+| To | You need |
 |---|---|
-| [docs/design.html](docs/design.html) | Design document |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Every design decision and why |
-| [docs/media/demo.mp4](docs/media/demo.mp4) | 53 s demo: search, live seat map, declined payment with retries in the trace, then a booking (`make video` re-records it) |
+| Run the app | Docker (Docker Desktop, OrbStack or colima) |
+| Run the tests | Docker, Go 1.27+, Node 22+, `jq`, Google Chrome |
+
+## 1. Run the app
+
+```bash
+docker compose up --build      # stop: docker compose down
+```
+
+| URL | What |
+|---|---|
+| http://localhost:8080 | The app (nginx serves it and proxies `/api` to the Go server) |
+| http://localhost:8080/#lab | Lab: live scenarios, and buttons that run the browser tests |
+| http://localhost:8233 | Temporal UI: every order's workflow history |
+
+Things to try:
+- Book seats, watch the 15:00 countdown, change a seat: it restarts.
+- Open the same flight in a second window: seats turn held/booked live.
+- Pay with `00000` (always declines: 3 attempts, then failed) or `99999` (never answers: gives up at 10 s).
+
+Settings (copy `.env.example` to `.env`, or inline: `HOLD_DURATION=30s docker compose up --build`):
+
+| Var | Default | Use |
+|---|---|---|
+| `HOLD_DURATION` | `15m` | `30s` to watch a hold expire |
+| `PAYMENT_FAILURE_RATE` | `0.15` | `1` makes every attempt fail |
+| `PAYMENT_LATENCY` | `1s` | Simulated gateway time per attempt |
+
+Without Docker: `make dev` starts Temporal, worker, server and Vite on http://localhost:5173 (needs Go 1.27+, Node 22+, Temporal CLI).
+
+## 2. Run the tests
+
+```bash
+./test.sh                # builds the stack and runs all four layers
+./test.sh --no-build     # stack already built
+./test.sh --headed       # watch the e2e tests in a visible browser
+```
+
+It checks Docker, runs `docker compose up -d --build`, waits for the API, then runs each layer and prints PASS/FAIL with time per stage. Exits non-zero on any failure.
+
+| Layer | Command | Needs | Proves |
+|---|---|---|---|
+| Unit | `make unit` | Go | Seat rules, payment code check, idempotent charge, search, HTTP helpers |
+| Workflow | `make workflow` | Go | Both workflows on Temporal's time-skipping test env: 15-min expiry and reset, timer frozen while paying, 3 attempts, double pay, cancel; replay of recorded histories |
+| API | `make api` | Stack up | One booking and one cancel through nginx, server and Temporal; SSE |
+| E2E | `make e2e` | Stack up | Playwright: spec rules R-01…R-07 (holds shortened to seconds) and journeys J1…J5 |
+
+Run one part, with the stack up (`docker compose up -d`):
+
+```bash
+make test                # unit + workflow, no stack needed
+make e2e-headed          # all e2e tests in a visible browser, slowed down
+make e2e-rules           # spec rules only        (e2e-rules-headed to watch)
+make e2e-journeys        # journeys only          (e2e-journeys-headed to watch)
+```
+
+In the visible browser a card at the bottom left shows the test, what it checks and the current step. J5 stops the worker container, so it always runs last, alone. To start tests from the Lab page instead, run `make runner` and use its Browser tests card. Report: `cd e2e && npm run report`. Plan: [e2e/PLAN.md](e2e/PLAN.md).
 
 ## Scope
 
@@ -22,81 +86,6 @@ Seat booking for flights. Users hold seats for 15 minutes (each seat change rest
 | Go REST server | `server/cmd/server`, handlers in `server/internal/api` |
 | Go Temporal workers | `server/cmd/worker`, activities in `server/internal/activities` |
 | Web app | `web/` (React + Vite, served by nginx) |
-
-## Quick start
-
-Prerequisites: Docker (Docker Desktop, OrbStack or colima).
-
-```bash
-docker compose up --build
-```
-
-Open http://localhost:8080. Stop with `docker compose down`.
-
-### Ports
-
-| Port | Service | Exposed to host |
-|---|---|---|
-| 8080 | `web`: app + `/api` proxy (nginx) | yes |
-| 8233 | `temporal`: Temporal UI (workflow histories) | yes |
-| 7233 | `temporal`: Temporal gRPC frontend | yes |
-| 8081 | `server`: Go REST + SSE, reached only through nginx | no (compose network) |
-
-### Settings
-
-Copy `.env.example` to `.env`, or set inline: `HOLD_DURATION=30s docker compose up --build`.
-
-| Var | Default | Use |
-|---|---|---|
-| `HOLD_DURATION` | `15m` | Seat hold length; `30s` to watch expiry |
-| `PAYMENT_FAILURE_RATE` | `0.15` | `1` forces the 3-retry failure path |
-| `PAYMENT_LATENCY` | `1s` | Simulated gateway time per attempt |
-
-Sandbox codes: `00000` always declines, `99999` never answers (times out).
-
-### Without Docker
-
-Requires Go 1.27+, Node 22+, Temporal CLI. `make dev` starts Temporal, worker, server and Vite on http://localhost:5173.
-
-## Tests
-
-Four layers. Unit and workflow need only Go; api and e2e need the stack running.
-
-| Layer | Command | Proves |
-|---|---|---|
-| Unit | `make unit` | Seat rules, payment code check, idempotent charge, search, HTTP helpers |
-| Workflow | `make workflow` | `OrderWorkflow` / `FlightWorkflow` on Temporal's time-skipping test env: 15-min expiry and reset, timer frozen while paying, 3 attempts, double pay, cancel; replay of recorded histories (no breaking changes) |
-| API | `make api` (`e2e/api.sh`) | One booking and one cancel through nginx, server and Temporal; SSE |
-| E2E | `make e2e` · visible browser: `make e2e-headed` | Playwright on the live stack: spec rules R-01…R-07 (holds shortened to seconds) and journeys J1…J5 (happy path with live status, live race, start over, double pay + reload, worker outage) |
-
-`make test` runs unit + workflow. Lab: http://localhost:8080/#lab runs each scenario live, linked to its Temporal history. Plan and coverage: [e2e/PLAN.md](e2e/PLAN.md).
-
-### Run everything
-
-```bash
-./test.sh            # or: make check
-```
-
-Checks Docker, runs `docker compose up -d --build`, waits for the API, then runs go vet and the unit, workflow, api and e2e layers (e2e headless). Prints PASS/FAIL and time per stage; exits non-zero on failure. About 1.5 min on a warm build.
-
-| Flag | Effect |
-|---|---|
-| `--no-build` | Skip the image rebuild |
-| `--headed` | Show the browser during e2e tests |
-
-Needs Go 1.27+, Node 22+, `jq` and Google Chrome on the host. Playwright report: `cd e2e && npm run report`.
-
-### E2E tests only
-
-```bash
-docker compose up -d --build   # start the stack (skip if already up)
-make e2e                       # all e2e tests, headless
-make e2e-headed                # same, in a visible browser, slowed down
-make e2e-rules                 # spec rules R-01…R-07 only   (add -headed to watch)
-make e2e-journeys              # journeys J1…J5 only         (add -headed to watch)
-```
-
-In the visible browser a card at the bottom left shows the test, what it checks and the current action. J5 stops the worker container, so it always runs last, on its own. Needs Node 22+ and Google Chrome.
 
 ## API
 
