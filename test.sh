@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the stack and runs every test layer; prints a PASS/FAIL summary per stage.
+# Builds the stack and runs every test layer (unit, workflow, api, e2e); prints PASS/FAIL per stage.
 # Usage: ./test.sh [--no-build] [--headed]
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -60,11 +60,13 @@ browser_tests() { (cd e2e && BASE_URL=$BASE npx playwright test ${pw_args[@]+"${
 stage "docker running" docker_up || exit 1
 stage "compose up" compose_up || exit 1
 stage "stack ready" wait_ready || exit 1
-stage "go vet + test" make vet test || true
-stage "api.sh" env BASE="$BASE" bash e2e/api.sh || true
+stage "go vet" make vet || true
+stage "unit" make unit || true
+stage "workflow" make workflow || true
+stage "api" env BASE="$BASE" bash e2e/api.sh || true
 if stage "e2e deps" e2e_deps; then
-  stage "playwright" browser_tests || true
+  stage "e2e" browser_tests || true
 else
-  skip "playwright"
+  skip "e2e"
 fi
 exit $failed

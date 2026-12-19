@@ -1,7 +1,15 @@
-.PHONY: test vet temporal worker server web dev up down e2e e2e-ui demo seed journeys check video rules
+.PHONY: test unit workflow vet temporal worker server web dev up down api e2e e2e-headed demo seed journeys check video rules
 
+# Unit + workflow layers.
 test:
 	cd server && go test ./...
+
+unit:
+	cd server && go test $$(go list ./... | grep -v /internal/workflows)
+
+# Workflows on Temporal's time-skipping test env, plus replay of recorded histories.
+workflow:
+	cd server && go test ./internal/workflows/...
 
 vet:
 	cd server && go vet ./...
@@ -34,16 +42,19 @@ up:
 down:
 	docker compose down
 
-e2e:
+# API layer: curl checks through nginx, server and Temporal (stack running).
+api:
 	e2e/api.sh
 
-# Live browser tests (Playwright, installed Chrome); plan in e2e/PLAN.md.
-e2e-ui:
+# E2E layer: Playwright rules + journeys, headless (stack running); plan in e2e/PLAN.md.
+e2e:
 	cd e2e && npm install --silent && npx playwright test
 
-# Headed, slowed-down run of every browser test (rules, then journeys).
-demo:
+# E2E layer in a visible browser, slowed down, one test at a time (rules, then journeys).
+e2e-headed:
 	cd e2e && npm install --silent && npm run demo
+
+demo: e2e-headed
 
 # Books a realistic share of seats on the next 7 days' TLV flights via the API; safe to rerun.
 seed:
@@ -53,7 +64,7 @@ seed:
 journeys:
 	cd e2e && npm install --silent && npm run journeys
 
-# Build the stack and run every test layer (Go, api.sh smoke, Playwright); see test.sh flags.
+# Build the stack and run every test layer (unit, workflow, api, e2e); see test.sh flags.
 check:
 	./test.sh
 

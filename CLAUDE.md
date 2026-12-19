@@ -5,7 +5,9 @@ Flight seat booking on Temporal: Go REST server, Go worker, React web app. Spec:
 ## Commands
 | Task | Command |
 |---|---|
-| All Go tests | `make test` |
+| Unit + workflow tests | `make test` (or `make unit`, `make workflow`) |
+| API / e2e tests (stack running) | `make api`, `make e2e` |
+| All four layers | `./test.sh` |
 | Run everything locally | `make dev` (Temporal dev server, worker, server, Vite) |
 | Run with Docker | `docker compose up --build` → http://localhost:8080 |
 | Temporal UI | http://localhost:8233 |
@@ -21,7 +23,7 @@ Flight seat booking on Temporal: Go REST server, Go worker, React web app. Spec:
 | `server/internal/seed` | Generated flight schedule and search |
 | `server/cmd/server`, `server/cmd/worker` | Entry points |
 | `web` | React app, the client (see `web/CLAUDE.md`) |
-| `e2e` | `api.sh` (curl smoke) and Playwright browser tests (`PLAN.md`) |
+| `e2e` | API layer `api.sh` (curl) and e2e layer: Playwright browser tests (`PLAN.md`) |
 
 ## Temporal rules
 - Workflow code: no `time.Now`, `rand`, goroutines, channels, I/O or env reads. Use `workflow.Now`, `workflow.Go`, `workflow.Await` and activities.

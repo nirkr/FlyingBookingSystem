@@ -60,15 +60,16 @@ Requires Go 1.27+, Node 22+, Temporal CLI. `make dev` starts Temporal, worker, s
 
 ## Tests
 
+Four layers. Unit and workflow need only Go; api and e2e need the stack running.
+
 | Layer | Command | Proves |
 |---|---|---|
-| Unit + workflow + replay | `make test` | Seat rules; 15-min expiry and reset, timer frozen while paying, 3 attempts, double pay, cancel (time-skipping); no breaking workflow changes |
-| Smoke (stack running) | `make e2e` (`e2e/api.sh`) | One booking and one cancel through nginx, server and Temporal; SSE |
-| Spec rules (stack running) | `make rules` | One browser test per rule, R-01…R-08; the 15-min hold shortened to seconds |
-| Journeys (stack running) | `make journeys` | Happy path, live race, start over, double pay + reload, worker outage |
-| Lab | http://localhost:8080/#lab | Each scenario live, linked to its Temporal history |
+| Unit | `make unit` | Seat rules, payment code check, idempotent charge, search, HTTP helpers |
+| Workflow | `make workflow` | `OrderWorkflow` / `FlightWorkflow` on Temporal's time-skipping test env: 15-min expiry and reset, timer frozen while paying, 3 attempts, double pay, cancel; replay of recorded histories (no breaking changes) |
+| API | `make api` (`e2e/api.sh`) | One booking and one cancel through nginx, server and Temporal; SSE |
+| E2E | `make e2e` · visible browser: `make e2e-headed` | Playwright on the live stack: spec rules R-01…R-08 (holds shortened to seconds) and journeys J1…J5 (happy path, live race, start over, double pay + reload, worker outage) |
 
-Plan and coverage: [e2e/PLAN.md](e2e/PLAN.md).
+`make test` runs unit + workflow. Lab: http://localhost:8080/#lab runs each scenario live, linked to its Temporal history. Plan and coverage: [e2e/PLAN.md](e2e/PLAN.md).
 
 ### Run everything
 
@@ -76,14 +77,24 @@ Plan and coverage: [e2e/PLAN.md](e2e/PLAN.md).
 ./test.sh            # or: make check
 ```
 
-Checks Docker, runs `docker compose up -d --build`, waits for the API, then runs Go vet + tests, the `e2e/api.sh` smoke and Playwright (headless). Prints PASS/FAIL and time per stage; exits non-zero on failure. About 1.5 min on a warm build.
+Checks Docker, runs `docker compose up -d --build`, waits for the API, then runs go vet and the unit, workflow, api and e2e layers (e2e headless). Prints PASS/FAIL and time per stage; exits non-zero on failure. About 1.5 min on a warm build.
 
 | Flag | Effect |
 |---|---|
 | `--no-build` | Skip the image rebuild |
-| `--headed` | Show the browser during Playwright tests |
+| `--headed` | Show the browser during e2e tests |
 
 Needs Go 1.27+, Node 22+, `jq` and Google Chrome on the host. Playwright report: `cd e2e && npm run report`.
+
+### E2E tests only
+
+```bash
+docker compose up -d --build   # start the stack (skip if already up)
+make e2e                       # all Playwright tests (rules + journeys), headless
+make e2e-headed                # same tests in a visible browser, slowed down
+```
+
+One group only, visible: `make rules` (R-01…R-08) or `make journeys` (J1…J5). Needs Node 22+ and Google Chrome.
 
 ## API
 
@@ -107,10 +118,10 @@ Needs Go 1.27+, Node 22+, `jq` and Google Chrome on the host. Playwright report:
 |---|---|---|
 | `server/` | Go module: `cmd/server` (REST + SSE), `cmd/worker` (workflows + activities), `internal/{booking,workflows,activities,api,platform,seed}` | `server`, `worker` |
 | `web/` | React + Vite client; `nginx.conf` serves it and proxies `/api` | `web` |
-| `e2e/` | `api.sh` smoke; Playwright spec rules and journeys ([PLAN.md](e2e/PLAN.md)) | |
+| `e2e/` | API layer (`api.sh`); e2e layer: Playwright rules and journeys ([PLAN.md](e2e/PLAN.md)) | |
 | `docs/` | Design document, decisions, demo video | |
 | `docker-compose.yml` | The four services: `temporal`, `worker`, `server`, `web` | |
-| `test.sh` | Build + full test run | |
+| `test.sh` | Build + all four test layers | |
 
 ## Production notes
 

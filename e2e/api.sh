@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy smoke: one booking and one cancel through nginx, the server and Temporal. Rules live in the Go and browser tests.
+# API layer: one booking and one cancel through nginx, the server and Temporal. Rules live in the unit, workflow and e2e layers.
 set -euo pipefail
 BASE=${BASE:-http://localhost:8080}
 TODAY=$(date -u +%F)

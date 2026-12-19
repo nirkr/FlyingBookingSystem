@@ -4,14 +4,12 @@ Each behaviour is tested once, at the lowest layer that can prove it. The browse
 
 | Layer | Where | Runs | Count |
 |---|---|---|---|
-| Unit | `server/internal/{booking,activities,api,seed}` | `make test`, no stack | 7 tables |
-| Workflow (time-skipping) | `server/internal/workflows` | `make test`, minutes run in ms | 2 tables, ~25 cases |
-| Replay | `server/internal/workflows/testdata` | `make test` | 2 recorded histories |
-| Smoke | `e2e/api.sh` | stack running, ~5 s | 7 curl checks |
-| Spec rules | `e2e/rules` | stack running | R-01…R-08 |
-| Journeys | `e2e/journeys` | stack running, seeded | J1…J5 |
+| Unit | `server/internal/{booking,activities,api,seed}` | `make unit`, no stack | 7 tables |
+| Workflow | `server/internal/workflows` (time-skipping) + `testdata` (replay) | `make workflow`, minutes run in ms | 2 tables, ~25 cases; 2 recorded histories |
+| API | `e2e/api.sh` | `make api`, stack running, ~5 s | 7 curl checks |
+| E2E | `e2e/rules`, `e2e/journeys` | `make e2e`, stack running, seeded | R-01…R-08, J1…J5 |
 
-## Spec rules
+## E2E: spec rules
 
 One test per business rule. Browser tests open the admin trace panel, so each attempt and timer is on screen. R-01, R-04 and R-07 call the API only. Codes: `00000` waits 1 s then always declines; `99999` hangs until the 3 s attempt timeout.
 
@@ -26,7 +24,7 @@ One test per business rule. Browser tests open the admin trace panel, so each at
 | R-07 | Seat inventory | API: 12 orders race one seat | One 200, 11 × 409; seat held by the winner |
 | R-08 | Real-time status | Browser, pay `12345` | Countdown ticks; PAYING, then the final status over SSE, no reload |
 
-## Journeys
+## E2E: journeys
 
 Stories that cross rules or need a real UI. They run on seeded flights (`make seed`).
 
@@ -38,7 +36,7 @@ Stories that cross rules or need a real UI. They run on seeded flights (`make se
 | J4 | Double-click Pay, a second Pay, then reload | One charge (one 202, then 409); booking survives a reload |
 | J5 | Worker stopped while paying (opt-in) | Temporal keeps the order; it confirms after the worker restarts |
 
-## What the Go tests own
+## What the unit and workflow layers own
 
 Covered there, so not repeated in the browser:
 - Seat conflicts, unknown seats, duplicates, pinned holds, expiry sweep (`booking`).
@@ -56,11 +54,11 @@ Short holds: Playwright `page.route` adds `holdSeconds` to the UI's `POST /api/o
 
 | Command | Mode |
 |---|---|
-| `./test.sh` / `make check` | Everything, headless |
-| `npm test` / `make e2e-ui` | Rules and journeys, headless, 4 workers |
+| `./test.sh` / `make check` | All four layers, headless |
+| `npm test` / `make e2e` | Rules and journeys, headless, 4 workers |
 | `make rules` | Rules, headed, slowed down, banner per step |
 | `make journeys` | Journeys, headed, slowed down |
-| `make demo` | Rules then journeys, headed |
+| `make e2e-headed` | Rules then journeys, headed, slowed down |
 | `npm run rules -- -g R-03` | One test |
 | `npm run outage` | J5; stops the shared worker, so run it alone |
 | `npm run report` | HTML report with steps, screenshots, Temporal links |
