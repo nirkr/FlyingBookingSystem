@@ -48,8 +48,10 @@ export async function orderState(request: APIRequestContext, orderId: string) {
 // Traveller drives one browser window through the booking UI, by role, visible text and seat titles.
 export class Traveller {
   orderId: string | null = null;
+  private steps = 0;
 
-  constructor(readonly page: Page, readonly name: string, private readonly label: string) {
+  // title is the full test title, e.g. "R-06 · Timer refresh on seat change (15 min → 8 s): changing seats restarts the hold".
+  constructor(readonly page: Page, readonly name: string, private readonly title: string) {
     page.on("response", async (res) => {
       if (res.request().method() === "POST" && res.url().endsWith("/api/orders") && res.ok()) {
         this.orderId = (await res.json()).orderId;
@@ -58,7 +60,7 @@ export class Traveller {
     });
   }
 
-  // step shows "<case> · <traveller>: <step>" on the page and as a step in the HTML report.
+  // step shows the action in the on-page banner and as a step in the HTML report.
   async step<T>(text: string, fn: () => Promise<T> = async () => undefined as T): Promise<T> {
     return base.step(`${this.name}: ${text}`, async () => {
       await this.banner(text);
@@ -67,8 +69,11 @@ export class Traveller {
     });
   }
 
+  // banner: a small card at the bottom left with the test, what it checks, and the action now running.
   async banner(text: string) {
-    await this.page.evaluate(([label, who, text]) => {
+    const [, head = this.title, goal = ""] = this.title.match(/^(.+?)(?::\s+(.*))?$/) ?? [];
+    const who = `${this.name} · step ${++this.steps}`;
+    await this.page.evaluate(([head, goal, who, text]) => {
       // A closed shadow root keeps the banner out of Playwright's text and role queries.
       const w = window as unknown as { __e2eBanner?: ShadowRoot };
       if (!w.__e2eBanner) {
@@ -77,11 +82,12 @@ export class Traveller {
         document.body.appendChild(host);
         w.__e2eBanner = host.attachShadow({ mode: "closed" });
       }
-      w.__e2eBanner.innerHTML = `<div style="background:rgba(15,23,42,.92);color:#fff;font:600 15px/1.4 system-ui,sans-serif;padding:10px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.35);border-left:5px solid #f59e0b"><div style="opacity:.75;font-size:12px;letter-spacing:.04em"></div><div></div></div>`;
-      const [head, body] = w.__e2eBanner.querySelectorAll("div div");
-      head.textContent = `${label} · ${who}`;
-      body.textContent = text;
-    }, [this.label, this.name, text] as const);
+      w.__e2eBanner.innerHTML = `<div style="width:min(420px,calc(100vw - 24px));background:rgba(15,23,42,.92);color:#fff;font:13px/1.35 system-ui,sans-serif;padding:9px 12px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.3);border-left:4px solid #f59e0b">`
+        + `<div class="h" style="font-weight:700"></div><div class="g" style="opacity:.7;margin-top:1px"></div>`
+        + `<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.15)"><span class="w" style="color:#fbbf24;font-size:12px;font-weight:600"></span><div class="a" style="font-weight:600;font-size:14px"></div></div></div>`;
+      const set = (c: string, t: string) => { const el = w.__e2eBanner!.querySelector(`.${c}`) as HTMLElement; el.textContent = t; el.style.display = t ? "" : "none"; };
+      set("h", head); set("g", goal ? `Checks: ${goal}` : ""); set("w", who); set("a", text);
+    }, [head, goal, who, text] as const);
   }
 
   // shortHold rewrites the UI's POST /api/orders to ask for a short hold (API minimum is 5 s).
@@ -211,12 +217,12 @@ async function placeWindow(page: Page, slot: Slot) {
   await cdp.send("Browser.setWindowBounds", { windowId, bounds: { left, top: 0, width, height: screenH, windowState: "normal" } });
 }
 
-async function openTraveller(browser: Browser, label: string, name: string, slot: Slot) {
+async function openTraveller(browser: Browser, title: string, name: string, slot: Slot) {
   const context = await browser.newContext();
   const page = await context.newPage();
   if (demo) await placeWindow(page, slot);
   await page.goto("/");
-  const t = new Traveller(page, name, label);
+  const t = new Traveller(page, name, title);
   await t.banner("Opens the booking app");
   return t;
 }
@@ -224,10 +230,9 @@ async function openTraveller(browser: Browser, label: string, name: string, slot
 // open launches independent browser windows (own context each) and closes them after the test.
 export const test = base.extend<{ open: Open }>({
   open: async ({ browser }, use, info) => {
-    const label = info.title.split(" ")[0];
     const opened: Traveller[] = [];
     await use(async (name, slot = "full") => {
-      const t = await openTraveller(browser, label, name, slot);
+      const t = await openTraveller(browser, info.title, name, slot);
       opened.push(t);
       return t;
     });

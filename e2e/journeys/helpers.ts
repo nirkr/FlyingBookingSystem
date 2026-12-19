@@ -16,15 +16,20 @@ async function search(request: APIRequestContext, to: string, day: string): Prom
   return res.json();
 }
 
-// seededFlight picks a random flight from the seeded window (days 2–7), never the busy one.
+// seededFlight picks a random flight from the seeded window (days 2–7), never a busy one (first BUSY.to flight of a day).
 export async function seededFlight(request: APIRequestContext): Promise<Flight> {
-  const day = isoDay(2 + Math.floor(Math.random() * 6));
-  return pick(await search(request, pick(SEED_ROUTES).to, day));
+  const to = pick(SEED_ROUTES).to;
+  const list = await search(request, to, isoDay(2 + Math.floor(Math.random() * 6)));
+  return pick(to === BUSY.to ? list.slice(1) : list);
 }
 
-// busyFlight is the seeded flight with only a couple of window seats left (npm run seed).
+// busyFlight is the first busy flight (days 1–7) that still has two free window seats; seeding keeps them free.
 export async function busyFlight(request: APIRequestContext): Promise<SeedFlight> {
-  return (await search(request, BUSY.to, isoDay(BUSY.dayOffset)))[0];
+  for (let d = BUSY.dayOffset; d <= 7; d++) {
+    const [flight] = await search(request, BUSY.to, isoDay(d));
+    if (flight && (await freeWindowSeats(request, flight.id)).length >= BUSY.freeWindows) return flight;
+  }
+  throw new Error("no busy flight with two free window seats in the next 7 days");
 }
 
 export async function freeWindowSeats(request: APIRequestContext, flightId: string): Promise<string[]> {

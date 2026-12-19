@@ -7,7 +7,7 @@ const PAY_CODE = "12345";
 const MAX_PAY_TRIES = 4;
 
 export const SEED_ROUTES = ["LHR", "CDG", "ATH", "JFK", "BKK"].map((to) => ({ from: "TLV", to }));
-// BUSY: tomorrow's first TLV→LHR flight, ~75% full with only two window seats left (journey J2).
+// BUSY: every day's first TLV→LHR flight is ~75% full with only two window seats left (journey J2).
 export const BUSY = { to: "LHR", dayOffset: 1, fill: 0.75, freeWindows: 2 };
 const HALVES = [["A", "B", "C"], ["D", "E", "F"]];
 const WINDOW_COLS = ["A", "F"];
@@ -55,9 +55,25 @@ export async function seedFlightList(): Promise<Flight[]> {
   return lists.flat();
 }
 
+const dayFlights = async (to: string, day: string) => (await api<Flight[]>("GET", `/api/flights?from=TLV&to=${to}&dateFrom=${day}&dateTo=${day}`)).body;
+
 export async function busyFlight(): Promise<Flight> {
-  const day = isoDay(BUSY.dayOffset);
-  return (await api<Flight[]>("GET", `/api/flights?from=TLV&to=${BUSY.to}&dateFrom=${day}&dateTo=${day}`)).body[0];
+  return (await dayFlights(BUSY.to, isoDay(BUSY.dayOffset)))[0];
+}
+
+// busyIds: the first BUSY.to flight of each day. Fixed per flight, so a flight never changes plan as days pass.
+async function busyIds(flights: Flight[]): Promise<Set<string>> {
+  const days = [...new Set(flights.filter((f) => f.destination === BUSY.to).map((f) => f.departsAt.slice(0, 10)))];
+  return new Set((await Promise.all(days.map((d) => dayFlights(BUSY.to, d)))).map((l) => l[0]?.id).filter(Boolean) as string[]);
+}
+
+// keepWindowsFree swaps reserved window seats that got booked for other free ones and keeps them out of the plan.
+function keepWindowsFree(p: Plan, seats: SeatMap) {
+  const free = (s: string) => seats[s]?.status === "AVAILABLE";
+  const keep = p.reserved.filter(free);
+  const spare = Object.keys(seats).filter((s) => isWindow(s) && free(s) && !keep.includes(s)).sort();
+  p.reserved = [...keep, ...spare].slice(0, BUSY.freeWindows);
+  p.groups = p.groups.map((g) => g.filter((s) => !p.reserved.includes(s))).filter((g) => g.length);
 }
 
 // plan picks parties of 1–4 seated together in one half-row until the flight's fill target is met.
@@ -136,11 +152,12 @@ const count = (seats: SeatMap, status: string) => Object.values(seats).filter((s
 
 // seedFlights books each flight's missing planned seats and tops its live holds back up; reruns only fill gaps.
 export async function seedFlights(flights: Flight[]): Promise<Result[]> {
-  const busy = await busyFlight();
+  const busy = await busyIds(flights);
   const errors: string[] = [];
   const results = await Promise.all(flights.map(async (flight) => {
-    const p = plan(flight, flight.id === busy?.id);
+    const p = plan(flight, busy.has(flight.id));
     const seats = await seatMap(flight.id);
+    if (busy.has(flight.id)) keepWindowsFree(p, seats);
     const groups = p.groups.map((g) => g.filter((s) => seats[s]?.status === "AVAILABLE")).filter((g) => g.length);
     const blocked = new Set([...p.groups.flat(), ...p.reserved]);
     const r = rng(`${flight.id}#holds`);
