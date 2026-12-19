@@ -491,9 +491,11 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
 
   <h4>Why a held seat has two deadlines</h4>
   <ul class="why narrow">
-   <li><b>The problem:</b> the order workflow frees its seats when its 15-min clock fires. If that workflow dies or is terminated first, nobody frees them, and the seats stay held forever.</li>
-   <li><b>The fix:</b> every hold the order sends to the flight carries a second deadline, <code>holdUntil</code>. The flight frees any seat whose <code>holdUntil</code> has passed, on its own.</li>
+   <li><b>Order clock (<code>expiresAt</code>):</b> 15 min, reset on every seat change, frozen at Pay. When it fires, the order frees its own seats.</li>
+   <li><b>The problem:</b> if the order workflow dies or is terminated first, nobody frees them, and the seats stay held forever.</li>
+   <li><b>The fix:</b> every hold the order sends to the flight carries a second deadline, <code>holdUntil = expiresAt + 2 min</code>. The flight frees any seat whose <code>holdUntil</code> has passed, on its own.</li>
    <li><b>Why +2 min:</b> the order's clock must always win. The margin leaves time for a Pay sent in the last second to pin the hold before the flight's backup could fire.</li>
+   <li><b>At Pay:</b> <code>holdUntil</code> is removed before any money moves, so the seats can't be lost mid-payment. The order then always ends by booking or freeing them.</li>
   </ul>
   <p class="muted" style="margin-top:14px">Example: seats picked at 10:00, changed at 10:05 (both deadlines move), Pay at 10:19 (the order clock stops and the flight's deadline is removed).</p>
   <figure class="map narrow" style="margin-top:14px">
@@ -527,11 +529,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     <text x="788" y="190" font-size="13">+2 min grace</text>
    </svg>
   </figure>
-  <div class="rules narrow">
-   <div><b>Order clock · expiresAt</b>15 minutes, reset on every seat change, frozen at Pay. When it fires, the order releases its own seats.</div>
-   <div class="br"><b>Flight hold · holdUntil = expiresAt + 2 min</b>Sent with every seat change. Used only if the order died: the flight's sweep frees the seat.</div>
-   <div class="mg"><b>Pinned at Pay</b>The deadline is removed before any money moves, so the seats can't be lost mid-payment. The order always ends by booking or releasing them.</div>
-  </div>
+
 
   <h3>4.2 Payment</h3>
   <div class="scroll"><table class="matrix">
