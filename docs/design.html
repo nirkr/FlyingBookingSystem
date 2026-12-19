@@ -450,7 +450,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    </tbody>
   </table></div>
   <h4>What survives a restart</h4>
-  <div class="scroll"><table class="matrix" id="matrix"></table></div>
+  <div class="scroll narrow"><table class="matrix slim" id="matrix"></table></div>
 
   <h3>3.5 Simulator</h3>
   <p class="muted">Step through a scenario: each step shows the call, the events written to disk, and the state in worker memory. Arrows that cross the Temporal lane go through it (gRPC); the browser only talks to the server. Use ← → keys.</p>
@@ -754,14 +754,13 @@ function draw() {
 }
 draw();
 
-const cols = ["Browser refresh","Server restart","Worker crash","Temporal restart","compose down → up","compose down -v"];
+const cols = ["Worker crash","Temporal restart","Server restart"];
 const K = "kept", R = "rebuilt", X = "lost";
 const matrix = [
- ["Events · timers","temporal.db on the volume",[K,K,K,K,K,X]],
- ["Seat maps · orders","worker memory, rebuilt from events",[K,K,R,K,R,X]],
- ["Payment in progress","activity attempt in Temporal",[K,K,"retried after 3 s","kept or retried","retried",X]],
- ["Open SSE streams","server",["reopened","reconnect","stall, resume","stall, resume","reconnect",X]],
- ["Order ID · step","browser memory",[X,K,K,K,K,X]]
+ ["Events · timers","temporal.db on the volume",[K,K,K]],
+ ["Seat maps · orders","worker memory",["rebuilt by replay",K,K]],
+ ["Payment in progress","activity attempt in Temporal",["retried after 3 s","kept or retried",K]],
+ ["Live updates","SSE streams",["pause, then resume","pause, then resume","browser reconnects"]]
 ];
 const cls = v => v === K ? "kept" : v === X ? "lost" : "rebuilt";
 document.getElementById("matrix").innerHTML =
