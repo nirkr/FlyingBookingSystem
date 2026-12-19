@@ -67,6 +67,14 @@ nav a:hover,nav a:focus-visible{border-color:var(--accent);color:var(--accent)}
 .rules b{color:var(--ink)}
 .rules div.mg{--c:var(--mag)}.rules div.br{--c:var(--brown)}
 
+.blocks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+.blocks div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-size:14px;box-shadow:var(--shadow);position:relative;overflow:hidden;color:var(--soft)}
+.blocks div::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--c,var(--accent))}
+.blocks b{display:block;margin-bottom:6px;color:var(--ink);font-weight:650}
+h4{font-size:14px;font-weight:650;margin:24px 0 10px;color:var(--ink)}
+@media (max-width:1000px){.blocks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.blocks{grid-template-columns:minmax(0,1fr)}}
+
 /* workflow columns */
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2vw,24px);box-shadow:var(--shadow)}
@@ -238,7 +246,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    </aside>
   </div>
   <nav class="scroll" aria-label="Sections">
-   <a href="#req">1 Requirements</a><a href="#dec">2 Decisions</a><a href="#arch">3 Architecture</a><a href="#timers">4 Timers and waits</a><a href="#saved">5 Persistence</a><a href="#tests">6 Testing</a>
+   <a href="#req">1 Requirements</a><a href="#dec">2 Decisions</a><a href="#arch">3 Architecture</a><a href="#timers">4 Timers and waits</a><a href="#tests">5 Testing</a>
   </nav>
  </div>
 </header>
@@ -263,14 +271,14 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
   <div class="scroll" style="margin-top:16px"><table class="matrix">
    <thead><tr><th>Decision</th><th>Why</th><th>Instead of</th></tr></thead>
    <tbody>
-    <tr><th>Seats live in one FlightWorkflow per flight</th><td>Temporal runs one Update at a time per workflow, so check-and-claim can't interleave</td><td>Postgres row locks · Redis</td></tr>
-    <tr><th>Every change is an Update with a validator</th><td>Caller gets the result or a typed error (409, 410) at once; a rejection writes no history</td><td>Signals + status Query</td></tr>
-    <tr><th>One atomic ReplaceHold per seat change</th><td>If a new seat is taken, the user keeps the old ones</td><td>Release, then reserve</td></tr>
-    <tr><th>Order reaches flight via activities that send Updates</th><td>Workflows can't send Updates; a stable UpdateID makes retries apply once</td><td>Signals · child workflow</td></tr>
-    <tr><th>10 s is the total payment budget; retries are automatic</th><td>A hanging gateway fails in ~10 s, not 30 s; the user enters the code once</td><td>10 s per attempt · user retries</td></tr>
-    <tr><th>Pin the hold at Pay, charge last</th><td>Seats can't be lost mid-payment; nothing to undo</td><td>Charge first, compensate (saga)</td></tr>
-    <tr><th>SSE; server queries Temporal every 500 ms</th><td>Data flows one way; EventSource reconnects itself; the server sends a deadline, not ticks</td><td>WebSockets · browser polling</td></tr>
-    <tr><th>Temporal start-dev on a SQLite file</th><td>The spec names start-dev; the volume keeps state across restarts</td><td>Temporal cluster on Postgres</td></tr>
+    <tr><th>Seats live in one FlightWorkflow per flight</th><td>Temporal runs a workflow's Updates one at a time, so two users can never claim the same seat at once. No locks to manage.</td><td>Postgres row locks · Redis locks</td></tr>
+    <tr><th>User actions are Temporal Updates, not Signals</th><td>The browser gets an answer straight away: 200, or 409 “seat taken” / 410 “hold expired”. A Signal returns nothing, so the UI would have to poll to learn whether it worked. Bad input is rejected before it reaches history.</td><td>Signals + polling a Query</td></tr>
+    <tr><th>Changing seats swaps the whole set in one step</th><td>The flight checks every new seat, then swaps the old set for the new one. If any seat is taken nothing changes, and the user keeps the seats they had.</td><td>Release the old seats, then hold the new ones (the user can end up with none)</td></tr>
+    <tr><th>The order reaches the flight through an activity</th><td>A workflow can't send an Update to another workflow; an activity can, because it is an ordinary Temporal client. Each call has a fixed Update ID, so a retry is applied only once.</td><td>Signals between workflows (no reply) · child workflow</td></tr>
+    <tr><th>10 s covers all 3 payment attempts; Temporal retries automatically</th><td>Our reading of the spec: the user waits at most 10 s for an answer. The retry policy runs the attempts (3 s each) and enforces the 10 s cap, so there is no retry loop in our code and the user types the code once.</td><td>10 s per attempt (up to 30 s wait) · user retypes the code</td></tr>
+    <tr><th>Pin the hold at Pay, charge last</th><td>Once payment starts the seats can't expire, and money moves only after that. Nothing ever needs refunding.</td><td>Charge first, then undo on failure (saga)</td></tr>
+    <tr><th>Live updates over SSE; the server queries Temporal every 500 ms</th><td>Data only flows to the browser, and EventSource reconnects on its own. The server sends a deadline, and the browser runs the countdown itself.</td><td>WebSockets · browser polling</td></tr>
+    <tr><th>Temporal dev server, saved to a SQLite file on a Docker volume</th><td>The spec asks for <code>temporal server start-dev</code>. By default it keeps everything in memory, so a restart would lose every order and seat; <code>--db-filename</code> on a volume keeps them. One container, no separate database to run.</td><td>In-memory dev server · full Temporal cluster on Postgres (production)</td></tr>
    </tbody>
   </table></div>
  </div>
@@ -279,6 +287,15 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
 <section class="band" id="arch">
  <div class="wrap">
   <h2><span class="no">3</span>System architecture</h2>
+  <p class="muted">Four building blocks. The browser talks HTTP to the server; everything else goes through Temporal.</p>
+  <div class="blocks">
+   <div><b>Workflows</b><span>OrderWorkflow per order, FlightWorkflow per flight. They hold all business state and run one Update at a time.</span></div>
+   <div style="--c:var(--brown)"><b>Activities</b><span>The only code that touches the outside: payment, charge, confirmation, and calls into the flight. Temporal retries them.</span></div>
+   <div style="--c:var(--ok)"><b>HTTP interfaces</b><span>REST for actions, SSE for live state. The server is stateless: it only turns HTTP into Temporal calls.</span></div>
+   <div style="--c:var(--mag)"><b>Persistence</b><span>Temporal's event histories in <code>temporal.db</code>. Workflow state is rebuilt from them by replay.</span></div>
+  </div>
+
+  <h3>3.1 Workflows</h3>
   <p class="muted">OrderWorkflow owns one customer's journey and its 15-minute clock. FlightWorkflow owns one flight's seats. The order never touches seats directly; it asks the flight.</p>
   <div class="two" style="margin-top:18px">
    <div class="panel">
@@ -343,7 +360,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    </div>
   </div>
 
-  <h3>Activities: the only way out of a workflow</h3>
+  <h3>3.2 Activities: the only way out of a workflow</h3>
   <div class="scroll"><table class="matrix">
    <thead><tr><th>Activity</th><th>Does</th><th>Retries</th><th>Why a retry is safe</th></tr></thead>
    <tbody>
@@ -354,7 +371,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    </tbody>
   </table></div>
 
-  <h3>HTTP interfaces</h3>
+  <h3>3.3 HTTP interfaces</h3>
   <div class="scroll"><table class="matrix">
    <thead><tr><th>Kind</th><th>Routes</th><th>Behaviour</th></tr></thead>
    <tbody>
@@ -363,7 +380,80 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    </tbody>
   </table></div>
 
-  <h3>Simulator</h3>
+  <h3>3.4 Persistence</h3>
+  <p class="muted">Only events are on disk. Everything else is rebuilt from them.</p>
+  <figure class="map" style="margin:14px 0 20px;max-width:1000px">
+   <svg viewBox="0 0 1000 250" role="img" aria-label="Persistence layers: event histories on disk in temporal.db are replayed by the worker into in-memory workflow state, which the server reads through queries and streams to the browser as JSON snapshots.">
+    <g fill="none" stroke="currentColor" stroke-width="2">
+     <path d="M30 70 v120 a90 16 0 0 0 180 0 v-120"/><ellipse cx="120" cy="70" rx="90" ry="16"/>
+     <rect x="300" y="55" width="220" height="150" stroke="var(--mag)"/>
+     <rect x="610" y="70" width="160" height="120"/>
+     <rect x="850" y="80" width="130" height="100"/>
+     <line x1="212" y1="130" x2="298" y2="130" marker-end="url(#ah)"/>
+     <line x1="522" y1="130" x2="608" y2="130" marker-end="url(#ah)"/>
+     <line x1="772" y1="130" x2="848" y2="130" marker-end="url(#ah)"/>
+     <path d="M410 53 C 410 28, 120 28, 120 52" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+    </g>
+    <g font-size="15" font-weight="800" text-anchor="middle">
+     <text x="120" y="112">Event histories</text><text x="410" y="85">Workflow state</text><text x="690" y="100">Snapshot JSON</text><text x="915" y="110">Screen</text>
+    </g>
+    <g font-size="12" text-anchor="middle">
+     <text x="120" y="132">temporal.db (SQLite)</text><text x="120" y="150">Docker volume</text><text x="120" y="168">on disk · durable</text>
+     <text x="410" y="108">Go structs in the worker</text><text x="410" y="128">FlightState: seat map</text><text x="410" y="146">OrderState: status, seats, expiresAt</text><text x="410" y="166">memory · rebuilt by replay</text><text x="410" y="186">version++ on every change</text>
+     <text x="690" y="122">query every 500 ms</text><text x="690" y="140">per open stream</text><text x="690" y="158">sent if version moved</text>
+     <text x="915" y="130">EventSource</text><text x="915" y="148">countdown local</text>
+     <text x="255" y="120">replay</text><text x="565" y="120">query</text><text x="810" y="120">SSE</text>
+     <text x="265" y="16">each command the code makes becomes a new event</text>
+    </g>
+   </svg>
+   <figcaption>Disk holds facts that happened ("update accepted", "timer fired"), not the seat map. The seat map is what you get by replaying those facts through the workflow code.</figcaption>
+  </figure>
+  <div class="two">
+   <div>
+    <h4>Who holds what</h4>
+    <div class="scroll"><table class="matrix slim">
+     <thead><tr><th>Store</th><th>Holds</th><th>Written by</th></tr></thead>
+     <tbody>
+      <tr><th>temporal.db<small>SQLite on volume temporal-data</small></th><td>Event histories, timers, task queues</td><td>Temporal server only</td></tr>
+      <tr><th>Worker memory</th><td>OrderState, FlightState: rebuilt by replay</td><td>Workflow code, via handlers</td></tr>
+      <tr><th>Server memory</th><td>Flight catalog, open SSE streams; no order or seat state</td><td>Startup</td></tr>
+      <tr><th>Browser memory</th><td>Current step, orderId, last pushed state</td><td>The UI</td></tr>
+     </tbody>
+    </table></div>
+    <p class="callout">A <b>Query</b> reads worker memory and writes nothing. A rejected <b>Update</b> writes nothing. An <b>activity</b> writes only its final result, with the attempt number.</p>
+   </div>
+   <div>
+    <h4>FlightState, in worker memory</h4>
+<pre>{
+  "flightId": "LY315-20261215",
+  "version": 42,                 // ++ on every change
+  "seats": {
+    "7C": { "status": "HELD", "orderId": "de6e…",
+            "holdUntil": "10:22" },  // backup clock
+    "7D": { "status": "HELD", "orderId": "a1b2…" },
+                                     // pinned: paying
+    "6C": { "status": "BOOKED", "orderId": "f00d…" },
+    "1A": { "status": "AVAILABLE" }  // 120 seats
+  }
+}</pre>
+   </div>
+  </div>
+  <h4>The events that matter</h4>
+  <div class="scroll"><table class="matrix">
+   <thead><tr><th>Event</th><th>Written when</th><th>Example</th><th>On replay</th></tr></thead>
+   <tbody>
+    <tr><td class="m">WorkflowExecutionStarted</td><td>Server starts the workflow</td><td>Order: <code>{orderId, flightId, fare, hold 15m}</code> · Flight: its seat map</td><td>Code starts again from this input</td></tr>
+    <tr><td class="m">UpdateAccepted / Completed</td><td>An Update passed its validator / its handler returned</td><td>Flight: <code>ReplaceHold {orderId, seats ["6C","6D"], holdUntil}</code></td><td>Handler runs again with the same input; this is how the seat map is rebuilt</td></tr>
+    <tr><td class="m">ActivityTaskScheduled / Completed</td><td>Code called an activity / it finished</td><td>Order: <code>ChargeUser → "FB-5EB4D8F1"</code></td><td>Not run again: the saved result is handed back</td></tr>
+    <tr><td class="m">TimerStarted / Fired</td><td>Code waits / Temporal's clock fires, no worker needed</td><td>Order: <code>15m</code> hold · Flight: sweep until the next <code>holdUntil</code></td><td>Same timer, same point in the code</td></tr>
+    <tr><td class="m">ContinuedAsNew</td><td>Flight history got long</td><td>Whole seat map as the next run's input</td><td>Next run starts from that map</td></tr>
+    <tr><td class="m">WorkflowExecutionCompleted</td><td>Order finished</td><td><code>{status: "CONFIRMED"}</code></td><td>History closed; kept for the retention period</td></tr>
+   </tbody>
+  </table></div>
+  <h4>What survives a restart</h4>
+  <div class="scroll"><table class="matrix" id="matrix"></table></div>
+
+  <h3>3.5 Simulator</h3>
   <p class="muted">Step through a scenario: each step shows the call, the events written to disk, and the state in worker memory. Arrows that cross the Temporal lane go through it (gRPC); the browser only talks to the server. Use ← → keys.</p>
   <div class="controls" role="group" aria-label="Scenario">
    <span id="scen"></span>
@@ -482,86 +572,9 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
  </div>
 </section>
 
-<section class="band" id="saved">
+<section class="band" id="tests">
  <div class="wrap">
-  <h2><span class="no">5</span>Persistence</h2>
-  <p class="muted">Only events are on disk. Everything else is rebuilt from them.</p>
-  <figure class="map" style="margin:18px 0 22px;max-width:1000px">
-   <svg viewBox="0 0 1000 250" role="img" aria-label="Persistence layers: event histories on disk in temporal.db are replayed by the worker into in-memory workflow state, which the server reads through queries and streams to the browser as JSON snapshots.">
-    <g fill="none" stroke="currentColor" stroke-width="2">
-     <path d="M30 70 v120 a90 16 0 0 0 180 0 v-120"/><ellipse cx="120" cy="70" rx="90" ry="16"/>
-     <rect x="300" y="55" width="220" height="150" stroke="var(--mag)"/>
-     <rect x="610" y="70" width="160" height="120"/>
-     <rect x="850" y="80" width="130" height="100"/>
-     <line x1="212" y1="130" x2="298" y2="130" marker-end="url(#ah)"/>
-     <line x1="522" y1="130" x2="608" y2="130" marker-end="url(#ah)"/>
-     <line x1="772" y1="130" x2="848" y2="130" marker-end="url(#ah)"/>
-     <path d="M410 53 C 410 28, 120 28, 120 52" marker-end="url(#ah)" stroke-dasharray="5 4"/>
-    </g>
-    <g font-size="15" font-weight="800" text-anchor="middle">
-     <text x="120" y="112">Event histories</text><text x="410" y="85">Workflow state</text><text x="690" y="100">Snapshot JSON</text><text x="915" y="110">Screen</text>
-    </g>
-    <g font-size="12" text-anchor="middle">
-     <text x="120" y="132">temporal.db (SQLite)</text><text x="120" y="150">Docker volume</text><text x="120" y="168">on disk · durable</text>
-     <text x="410" y="108">Go structs in the worker</text><text x="410" y="128">FlightState: seat map</text><text x="410" y="146">OrderState: status, seats, expiresAt</text><text x="410" y="166">memory · rebuilt by replay</text><text x="410" y="186">version++ on every change</text>
-     <text x="690" y="122">query every 500 ms</text><text x="690" y="140">per open stream</text><text x="690" y="158">sent if version moved</text>
-     <text x="915" y="130">EventSource</text><text x="915" y="148">countdown local</text>
-     <text x="255" y="120">replay</text><text x="565" y="120">query</text><text x="810" y="120">SSE</text>
-     <text x="265" y="16">each command the code makes becomes a new event</text>
-    </g>
-   </svg>
-   <figcaption>Disk holds facts that happened ("update accepted", "timer fired"), not the seat map. The seat map is what you get by replaying those facts through the workflow code.</figcaption>
-  </figure>
-  <div class="two">
-   <div>
-    <h3 style="margin-top:0">Who holds what</h3>
-    <div class="scroll"><table class="matrix slim">
-     <thead><tr><th>Store</th><th>Holds</th><th>Written by</th></tr></thead>
-     <tbody>
-      <tr><th>temporal.db<small>SQLite on volume temporal-data</small></th><td>Event histories, timers, task queues</td><td>Temporal server only</td></tr>
-      <tr><th>Worker memory</th><td>OrderState, FlightState: rebuilt by replay</td><td>Workflow code, via handlers</td></tr>
-      <tr><th>Server memory</th><td>Flight catalog, open SSE streams; no order or seat state</td><td>Startup</td></tr>
-      <tr><th>Browser memory</th><td>Current step, orderId, last pushed state</td><td>The UI</td></tr>
-     </tbody>
-    </table></div>
-    <p class="callout">A <b>Query</b> reads worker memory and writes nothing. A rejected <b>Update</b> writes nothing. An <b>activity</b> writes only its final result, with the attempt number.</p>
-   </div>
-   <div>
-    <h3 style="margin-top:0">FlightState, in worker memory</h3>
-<pre>{
-  "flightId": "LY315-20261215",
-  "version": 42,                 // ++ on every change
-  "seats": {
-    "7C": { "status": "HELD", "orderId": "de6e…",
-            "holdUntil": "10:22" },  // backup clock
-    "7D": { "status": "HELD", "orderId": "a1b2…" },
-                                     // pinned: paying
-    "6C": { "status": "BOOKED", "orderId": "f00d…" },
-    "1A": { "status": "AVAILABLE" }  // 120 seats
-  }
-}</pre>
-   </div>
-  </div>
-  <h3>The events that matter</h3>
-  <div class="scroll"><table class="matrix">
-   <thead><tr><th>Event</th><th>Written when</th><th>Example</th><th>On replay</th></tr></thead>
-   <tbody>
-    <tr><td class="m">WorkflowExecutionStarted</td><td>Server starts the workflow</td><td>Order: <code>{orderId, flightId, fare, hold 15m}</code> · Flight: its seat map</td><td>Code starts again from this input</td></tr>
-    <tr><td class="m">UpdateAccepted / Completed</td><td>An Update passed its validator / its handler returned</td><td>Flight: <code>ReplaceHold {orderId, seats ["6C","6D"], holdUntil}</code></td><td>Handler runs again with the same input; this is how the seat map is rebuilt</td></tr>
-    <tr><td class="m">ActivityTaskScheduled / Completed</td><td>Code called an activity / it finished</td><td>Order: <code>ChargeUser → "FB-5EB4D8F1"</code></td><td>Not run again: the saved result is handed back</td></tr>
-    <tr><td class="m">TimerStarted / Fired</td><td>Code waits / Temporal's clock fires, no worker needed</td><td>Order: <code>15m</code> hold · Flight: sweep until the next <code>holdUntil</code></td><td>Same timer, same point in the code</td></tr>
-    <tr><td class="m">ContinuedAsNew</td><td>Flight history got long</td><td>Whole seat map as the next run's input</td><td>Next run starts from that map</td></tr>
-    <tr><td class="m">WorkflowExecutionCompleted</td><td>Order finished</td><td><code>{status: "CONFIRMED"}</code></td><td>History closed; kept for the retention period</td></tr>
-   </tbody>
-  </table></div>
-  <h3>What survives a restart</h3>
-  <div class="scroll"><table class="matrix" id="matrix"></table></div>
- </div>
-</section>
-
-<section class="band sea" id="tests">
- <div class="wrap">
-  <h2><span class="no">6</span>Testing</h2>
+  <h2><span class="no">5</span>Testing</h2>
   <p class="muted">Each behaviour is tested once, at the lowest layer that can prove it. <code>make test</code> runs unit + workflow with no stack; <code>./test.sh</code> builds the stack and runs all four, PASS/FAIL per stage.</p>
   <div class="scroll" style="margin-top:16px"><table class="matrix">
    <thead><tr><th>Layer</th><th>Command</th><th>Owns</th></tr></thead>
