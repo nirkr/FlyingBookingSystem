@@ -118,7 +118,24 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .srow.now{color:var(--accent)}
 .srow.now .lbl{font-weight:650;color:var(--accent)}
 .srow.done .lbl{color:var(--ink)}
-.srow.todo .lbl{color:var(--soft);opacity:.55}
+.srow.todo{visibility:hidden}
+.arrow.r{transform-origin:left center}.arrow.l{transform-origin:right center}
+.srow.now .arrow{animation:grow .6s cubic-bezier(.4,0,.2,1) both}
+.srow.now .self{animation:fadein .5s ease-out both}
+.srow.now .lbl{animation:fadein .45s .25s ease-out both}
+.grp-ev{display:flex;flex-direction:column;gap:3px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.grp-ev:last-child{border-bottom:0}
+.grp-ev .gh{font-size:12px;color:var(--soft)}
+.grp-ev .gh b{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--wash);color:var(--soft);font-size:11px;margin-right:4px}
+.grp-ev.new .gh{color:var(--accent);font-weight:600}
+.grp-ev.new .gh b{background:var(--accent);color:#fff}
+.grp-ev.new .ev{border-left-color:var(--accent);background:var(--accent-soft)}
+.grp-ev .ev.none{font-family:var(--sans);color:var(--soft);font-style:italic;border-left-color:transparent;background:none}
+.grp-ev.new{animation:fadein .4s .3s ease-out both}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes fadein{from{opacity:0;translate:0 4px}}
+@media (prefers-reduced-motion:reduce){.srow .arrow,.srow .self,.srow .lbl,.ev{animation:none!important}}
+.controls .run{background:var(--accent);color:#fff;border-color:var(--accent);min-width:104px}
 .side{display:grid;gap:12px}
 .side .panel{padding:14px 16px}
 .side .panel h3{font-size:12px;margin-bottom:8px;color:var(--soft);text-transform:uppercase;letter-spacing:.05em}
@@ -455,37 +472,34 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
   <div class="scroll narrow"><table class="matrix slim" id="matrix"></table></div>
 
   <h3>3.5 Deployment</h3>
-  <p class="muted">One <code>docker compose up --build</code> runs four containers on one Docker network. Only nginx and Temporal are published to the host.</p>
+  <p class="muted"><code>docker compose up --build</code> starts four services on one Docker network.</p>
   <div class="scroll"><table class="matrix">
-   <thead><tr><th>Service</th><th>Image</th><th>Ports</th><th>Starts after</th><th>Limits</th><th>Config</th></tr></thead>
+   <thead><tr><th>Service</th><th>Role</th><th>Ports</th><th>Notes</th></tr></thead>
    <tbody>
-    <tr><th>temporal <small>dev server + UI</small></th><td class="m">temporalio/temporal:1.10.2</td><td class="m">7233 gRPC · 8233 UI</td><td>–</td><td>1 CPU · 512 MB</td><td><code>start-dev --db-filename</code> on volume <code>temporal-data</code>; healthcheck every 3 s</td></tr>
-    <tr><th>worker <small>workflows + activities</small></th><td class="m">server/Dockerfile, APP=worker → distroless</td><td>none</td><td>temporal healthy</td><td>0.5 CPU · 128 MB</td><td><code>PAYMENT_FAILURE_RATE</code>, <code>PAYMENT_LATENCY</code></td></tr>
-    <tr><th>server <small>REST + SSE</small></th><td class="m">server/Dockerfile, APP=server → distroless</td><td class="m">8081, internal only</td><td>temporal healthy</td><td>0.5 CPU · 128 MB</td><td><code>HOLD_DURATION</code>, <code>HTTP_ADDR</code></td></tr>
-    <tr><th>web <small>nginx</small></th><td class="m">web/Dockerfile: node build → nginx:1.27</td><td class="m">8080</td><td>server</td><td>0.25 CPU · 64 MB</td><td>Serves the app; <code>/api</code> → server:8081 with buffering off (SSE)</td></tr>
+    <tr><th>temporal</th><td>Temporal dev server and its UI</td><td class="m">7233 gRPC · 8233 UI</td><td>History saved to <code>temporal.db</code> on the <code>temporal-data</code> volume, so it survives restarts. The other services wait until it is healthy.</td></tr>
+    <tr><th>worker</th><td>Runs OrderWorkflow, FlightWorkflow and the activities</td><td>none</td><td>Connects out to Temporal and pulls tasks; nothing calls it. Stateless.</td></tr>
+    <tr><th>server</th><td>Go REST + SSE</td><td class="m">8081, internal</td><td>Turns HTTP into Temporal calls; reachable only through nginx. Stateless.</td></tr>
+    <tr><th>web</th><td>nginx: serves the React app, proxies <code>/api</code></td><td class="m">8080</td><td>Proxy buffering off, so SSE events reach the browser at once; long read timeout keeps streams open.</td></tr>
    </tbody>
   </table></div>
   <div class="two" style="margin-top:16px">
    <div><h4>Wiring</h4><ul class="why">
-    <li>Services find each other by name: <code>temporal:7233</code>, <code>server:8081</code>.</li>
-    <li>worker and server restart on failure (<code>unless-stopped</code>); both are stateless.</li>
-    <li>Go images are static binaries on distroless, running as non-root.</li>
-    <li>nginx re-resolves <code>server</code> every 10 s, so a rebuilt or scaled server is found.</li>
+    <li>The browser talks only to nginx.</li>
+    <li>server and worker never talk to each other; both talk only to Temporal.</li>
+    <li>The only state on disk is the Temporal volume.</li>
    </ul></div>
    <div><h4>In production</h4><ul class="why">
-    <li>Temporal Cloud or a Temporal cluster on Postgres, instead of the dev server.</li>
-    <li>Scale workers on task-queue backlog, servers on open SSE streams.</li>
-    <li>One flight's Updates still run one at a time, whatever the worker count.</li>
-    <li><code>workflow.GetVersion</code> for changes while orders are running; replay tests guard it.</li>
+    <li>A real Temporal cluster (or Temporal Cloud) instead of the dev server.</li>
+    <li>More workers and servers: both are stateless.</li>
+    <li>Seat changes for one flight still run one at a time.</li>
    </ul></div>
   </div>
 
   <h3>3.6 Simulator</h3>
-  <p class="muted">Step through a scenario: each step shows the call, what Temporal writes to disk, and the state in worker memory. Browser calls go through the server; every server → workflow call and every workflow → workflow activity goes through Temporal (gRPC). Use ← → keys.</p>
+  <p class="muted">Step through a scenario: each step shows the call, what Temporal writes to disk, and the state in worker memory. Browser calls go through the server; every server → workflow call and every workflow → workflow activity goes through Temporal (gRPC). Press Run to play it; pause any time, or click a step to jump there.</p>
   <div class="controls" role="group" aria-label="Scenario">
    <span id="scen"></span>
-   <button id="prev" type="button">← Back</button>
-   <button id="next" type="button">Next →</button>
+   <button id="run" type="button" class="run">▶ Run</button>
    <span class="stepno" id="stepno"></span>
   </div>
   <div class="walk">
@@ -495,7 +509,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    </div></div>
    <div class="side">
     <p class="say" id="say"></p>
-    <div class="panel"><h3>Written to temporal.db</h3><div class="tape" id="hist"></div></div>
+    <div class="panel"><h3>Written to temporal.db, per step</h3><div class="tape" id="hist"></div></div>
     <div class="panel"><h3>State in worker memory</h3><div class="kv" id="state"></div></div>
    </div>
   </div>
@@ -714,17 +728,17 @@ const scenarios = {
  ]
 };
 
-let scen = "Happy path", at = 0;
-const scenEl = document.getElementById("scen");
+let scen = "Happy path", at = -1, timer = null;
+const STEP_MS = 1800;
+const scenEl = document.getElementById("scen"), runEl = document.getElementById("run");
+const last = () => scenarios[scen].length - 1;
+const label = () => { runEl.textContent = timer ? "❚❚ Pause" : at >= last() ? "↺ Replay" : at < 0 ? "▶ Run" : "▶ Resume"; };
+const stop = () => { clearInterval(timer); timer = null; label(); };
+const tick = () => { if (at < last()) { at++; draw(); } if (at >= last()) stop(); };
+const play = () => { if (at >= last()) at = -1; timer = setInterval(tick, STEP_MS); tick(); label(); };
 scenEl.innerHTML = Object.keys(scenarios).map(n => `<button type="button" data-s="${esc(n)}">${esc(n)}</button> `).join("");
-scenEl.addEventListener("click", e => { const b = e.target.closest("button"); if (b) { scen = b.dataset.s; at = 0; draw(); } });
-document.getElementById("prev").addEventListener("click", () => { at = Math.max(0, at - 1); draw(); });
-document.getElementById("next").addEventListener("click", () => { at = Math.min(scenarios[scen].length - 1, at + 1); draw(); });
-document.addEventListener("keydown", e => {
- if (e.target.closest("input,textarea")) return;
- if (e.key === "ArrowRight") document.getElementById("next").click();
- if (e.key === "ArrowLeft") document.getElementById("prev").click();
-});
+scenEl.addEventListener("click", e => { const b = e.target.closest("button"); if (b) { stop(); scen = b.dataset.s; at = -1; draw(); play(); } });
+runEl.addEventListener("click", () => timer ? stop() : play());
 
 const pos = i => (i + 0.5) / 4 * 100;
 function rowHtml(s, i) {
@@ -735,30 +749,32 @@ function rowHtml(s, i) {
  const a = Math.min(pos(s.from), pos(s.to)), b = Math.max(pos(s.from), pos(s.to));
  return `<div class="srow ${cls}" data-i="${i}"><span class="arrow ${s.to > s.from ? "r" : "l"}" style="left:${a}%;width:${b - a}%"></span><span class="lbl" style="left:${(a + b) / 2}%">${esc(s.label)}</span></div>`;
 }
-document.getElementById("seq").addEventListener("click", e => { const r = e.target.closest(".srow"); if (r) { at = +r.dataset.i; draw(); } });
+document.getElementById("seq").addEventListener("click", e => { const r = e.target.closest(".srow"); if (r) { stop(); at = +r.dataset.i; draw(); label(); } });
 
 function draw() {
  const steps = scenarios[scen];
  scenEl.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === scen)));
  document.getElementById("seq").innerHTML = steps.map(rowHtml).join("");
- document.getElementById("say").textContent = steps[at].say;
- document.getElementById("stepno").textContent = `Step ${at + 1} of ${steps.length}`;
- document.getElementById("prev").disabled = at === 0;
- document.getElementById("next").disabled = at === steps.length - 1;
+ const say = document.getElementById("say");
+ say.textContent = at < 0 ? "Press Run to play this flow." : steps[at].say;
+ if (at >= 0 && say.animate) say.animate([{opacity: 0, transform: "translateY(4px)"}, {opacity: 1, transform: "none"}], {duration: 380, easing: "ease-out"});
+ document.getElementById("stepno").textContent = at < 0 ? `${steps.length} steps` : `Step ${at + 1} of ${steps.length}`;
  const out = [];
  steps.slice(0, at + 1).forEach((s, i) => {
-  const cls = `ev${i === at ? " new" : ""}`;
-  s.o.forEach(ev => out.push(`<div class="${cls}"><span class="tg">order</span>${esc(ev)}</div>`));
-  s.f.forEach(ev => out.push(`<div class="${cls}"><span class="tg f">flight</span>${esc(ev)}</div>`));
+  const evs = [...s.o.map(ev => ["order", ev]), ...s.f.map(ev => ["flight", ev])];
+  const cur = i === at;
+  out.push(`<div class="grp-ev${cur ? " new" : ""}"><div class="gh"><b>${i + 1}</b> ${esc(s.label)}</div>` +
+   (evs.length ? evs.map(([t, ev]) => `<div class="ev"><span class="tg${t === "flight" ? " f" : ""}">${t}</span>${esc(ev)}</div>`).join("")
+               : `<div class="ev none">nothing written</div>`) + `</div>`);
  });
  document.getElementById("hist").innerHTML = out.join("") || `<div class="ev"><i>nothing written yet</i></div>`;
- const st = {}, changed = new Set(Object.keys(steps[at].st));
+ const st = {}, changed = new Set(at < 0 ? [] : Object.keys(steps[at].st));
  steps.slice(0, at + 1).forEach(s => Object.assign(st, s.st));
  document.getElementById("state").innerHTML = Object.entries(st).filter(([, v]) => v !== "")
   .map(([k, v]) => `<span>${esc(k)}</span><span class="${changed.has(k) ? "chg" : ""}">${esc(v)}</span>`).join("") || `<span>empty</span><span></span>`;
  const h = document.getElementById("hist"); h.scrollTop = h.scrollHeight;
 }
-draw();
+draw(); label();
 
 const cols = ["Worker crash","Temporal restart","Server restart"];
 const K = "kept", R = "rebuilt", X = "lost";
