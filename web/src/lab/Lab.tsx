@@ -6,6 +6,7 @@ import { useAsync } from "../useAsync";
 import { useLocalFlag } from "../useLocalFlag";
 import { Probe, type LogLine } from "./probe";
 import { scenarios, type Scenario } from "./scenarios";
+import { TestRunner } from "./TestRunner";
 
 type Status = "idle" | "running" | "pass" | "fail";
 interface Result {
@@ -60,6 +61,7 @@ export function Lab() {
         </div>
         <button className="primary" disabled={running} onClick={() => runAll(f.id)}>Run all</button>
       </div>
+      <TestRunner />
       <div className="lab-grid">
         {scenarios.map((s) => {
           const r = results[s.id];

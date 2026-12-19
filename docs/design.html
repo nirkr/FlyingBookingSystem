@@ -276,6 +276,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     <tr><th>Changing seats swaps the whole set in one step</th><td>The flight checks every new seat, then swaps the old set for the new one. If any seat is taken nothing changes, and the user keeps the seats they had.</td><td>Release the old seats, then hold the new ones (the user can end up with none)</td></tr>
     <tr><th>The order reaches the flight through an activity</th><td>A workflow can't send an Update to another workflow; an activity can, because it is an ordinary Temporal client. Each call has a fixed Update ID, so a retry is applied only once.</td><td>Signals between workflows (no reply) · child workflow</td></tr>
     <tr><th>10 s covers all 3 payment attempts; Temporal retries automatically</th><td>Our reading of the spec: the user waits at most 10 s for an answer. The retry policy runs the attempts (3 s each) and enforces the 10 s cap, so there is no retry loop in our code and the user types the code once.</td><td>10 s per attempt (up to 30 s wait) · user retypes the code</td></tr>
+    <tr><th>The flight keeps its own backup deadline per held seat (holdUntil = expiresAt + 2 min)</th><td>Normally the order releases its seats when its clock fires. If an order workflow dies or is terminated, its seats would stay held forever; the flight frees them itself at holdUntil. The 2 extra minutes make sure the backup never fires before the order's own clock.</td><td>Trust every order to release its seats</td></tr>
     <tr><th>Pin the hold at Pay, charge last</th><td>Once payment starts the seats can't expire, and money moves only after that. Nothing ever needs refunding.</td><td>Charge first, then undo on failure (saga)</td></tr>
     <tr><th>Live updates over SSE; the server queries Temporal every 500 ms</th><td>Data only flows to the browser, and EventSource reconnects on its own. The server sends a deadline, and the browser runs the countdown itself.</td><td>WebSockets · browser polling</td></tr>
     <tr><th>Temporal dev server, saved to a SQLite file on a Docker volume</th><td>The spec asks for <code>temporal server start-dev</code>. By default it keeps everything in memory, so a restart would lose every order and seat; <code>--db-filename</code> on a volume keeps them. One container, no separate database to run.</td><td>In-memory dev server · full Temporal cluster on Postgres (production)</td></tr>
@@ -383,33 +384,32 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
   <h3>3.4 Persistence</h3>
   <p class="muted">Only events are on disk. Everything else is rebuilt from them.</p>
   <figure class="map" style="margin:14px 0 20px;max-width:1000px">
-   <svg viewBox="0 0 1000 250" role="img" aria-label="Persistence layers: event histories on disk in temporal.db are replayed by the worker into in-memory workflow state, which the server reads through queries and streams to the browser as JSON snapshots.">
+   <svg viewBox="0 0 1000 240" role="img" aria-label="Event histories on disk in temporal.db are replayed by the worker into workflow state in memory. The Go server asks that state twice a second with a Query and pushes changes over SSE to the browser, which draws them.">
     <g fill="none" stroke="currentColor" stroke-width="2">
-     <path d="M30 70 v120 a90 16 0 0 0 180 0 v-120"/><ellipse cx="120" cy="70" rx="90" ry="16"/>
-     <rect x="300" y="55" width="220" height="150" stroke="var(--mag)"/>
-     <rect x="610" y="70" width="160" height="120"/>
-     <rect x="850" y="80" width="130" height="100"/>
-     <line x1="212" y1="130" x2="298" y2="130" marker-end="url(#ah)"/>
-     <line x1="522" y1="130" x2="608" y2="130" marker-end="url(#ah)"/>
-     <line x1="772" y1="130" x2="848" y2="130" marker-end="url(#ah)"/>
-     <path d="M410 53 C 410 28, 120 28, 120 52" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+     <path d="M30 80 v110 a90 16 0 0 0 180 0 v-110"/><ellipse cx="120" cy="80" rx="90" ry="16"/>
+     <rect x="300" y="62" width="220" height="140" stroke="var(--mag)"/>
+     <rect x="610" y="80" width="170" height="104"/>
+     <rect x="860" y="80" width="130" height="104"/>
+     <line x1="212" y1="135" x2="298" y2="135" marker-end="url(#ah)"/>
+     <line x1="522" y1="132" x2="608" y2="132" marker-end="url(#ah)"/>
+     <line x1="782" y1="132" x2="858" y2="132" marker-end="url(#ah)"/>
+     <path d="M410 60 V30 H120 V62" marker-end="url(#ah)" stroke-dasharray="5 4"/>
     </g>
-    <g font-size="15" font-weight="800" text-anchor="middle">
-     <text x="120" y="112">Event histories</text><text x="410" y="85">Workflow state</text><text x="690" y="100">Snapshot JSON</text><text x="915" y="110">Screen</text>
+    <g font-size="15" font-weight="700" text-anchor="middle">
+     <text x="120" y="122">Event histories</text><text x="410" y="92">Workflow state</text><text x="695" y="108">Go server</text><text x="925" y="108">Browser</text>
     </g>
-    <g font-size="12" text-anchor="middle">
-     <text x="120" y="132">temporal.db (SQLite)</text><text x="120" y="150">Docker volume</text><text x="120" y="168">on disk · durable</text>
-     <text x="410" y="108">Go structs in the worker</text><text x="410" y="128">FlightState: seat map</text><text x="410" y="146">OrderState: status, seats, expiresAt</text><text x="410" y="166">memory · rebuilt by replay</text><text x="410" y="186">version++ on every change</text>
-     <text x="690" y="122">query every 500 ms</text><text x="690" y="140">per open stream</text><text x="690" y="158">sent if version moved</text>
-     <text x="915" y="130">EventSource</text><text x="915" y="148">countdown local</text>
-     <text x="255" y="120">replay</text><text x="565" y="120">query</text><text x="810" y="120">SSE</text>
-     <text x="265" y="16">each command the code makes becomes a new event</text>
+    <g font-size="13" text-anchor="middle">
+     <text x="120" y="144">temporal.db (SQLite)</text><text x="120" y="162">on a Docker volume</text><text x="120" y="180">the only thing on disk</text>
+     <text x="410" y="116">Go structs in the worker</text><text x="410" y="136">OrderState · FlightState</text><text x="410" y="156">in memory</text><text x="410" y="176">rebuilt by replay</text>
+     <text x="695" y="132">reads it twice a second</text><text x="695" y="150">sends JSON only</text><text x="695" y="168">when it changed</text>
+     <text x="925" y="132">draws seats</text><text x="925" y="150">and status;</text><text x="925" y="168">runs the countdown</text>
+     <text x="255" y="125">replay</text><text x="565" y="122">Query</text><text x="820" y="122">SSE</text>
+     <text x="265" y="22">every step the code takes is saved as a new event</text>
     </g>
    </svg>
    <figcaption>Disk holds facts that happened ("update accepted", "timer fired"), not the seat map. The seat map is what you get by replaying those facts through the workflow code.</figcaption>
   </figure>
-  <div class="two">
-   <div>
+  <div class="narrow">
     <h4>Who holds what</h4>
     <div class="scroll"><table class="matrix slim">
      <thead><tr><th>Store</th><th>Holds</th><th>Written by</th></tr></thead>
@@ -422,22 +422,6 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     </table></div>
     <p class="callout">A <b>Query</b> reads worker memory and writes nothing. A rejected <b>Update</b> writes nothing. An <b>activity</b> writes only its final result, with the attempt number.</p>
    </div>
-   <div>
-    <h4>FlightState, in worker memory</h4>
-<pre>{
-  "flightId": "LY315-20261215",
-  "version": 42,                 // ++ on every change
-  "seats": {
-    "7C": { "status": "HELD", "orderId": "de6e…",
-            "holdUntil": "10:22" },  // backup clock
-    "7D": { "status": "HELD", "orderId": "a1b2…" },
-                                     // pinned: paying
-    "6C": { "status": "BOOKED", "orderId": "f00d…" },
-    "1A": { "status": "AVAILABLE" }  // 120 seats
-  }
-}</pre>
-   </div>
-  </div>
   <h4>The events that matter</h4>
   <div class="scroll"><table class="matrix">
    <thead><tr><th>Event</th><th>Written when</th><th>Example</th><th>On replay</th></tr></thead>
@@ -480,27 +464,17 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
 <section class="band sea" id="timers">
  <div class="wrap">
   <h2><span class="no">4</span>Timers and waits</h2>
-  <p class="muted">The clocks that decide every outcome.</p>
-  <div class="scroll" style="margin-top:16px"><table class="matrix">
+  <p class="muted">Two places where time decides the outcome: how long seats are held, and how long payment may take.</p>
+  <h3>4.1 Seat hold</h3>
+  <div class="scroll"><table class="matrix">
    <thead><tr><th>Timer</th><th>Value</th><th>Rule</th></tr></thead>
    <tbody>
-    <tr class="grp"><td colspan="3">SEAT HOLD</td></tr>
-    <tr><th>Hold clock <small>expiresAt · OrderWorkflow</small></th><td class="v">15 min</td><td>Starts with the order, reset by every seat change, frozen at Pay. Fires: EXPIRED, seats released</td></tr>
-    <tr><th>Flight backup <small>holdUntil · FlightWorkflow</small></th><td class="v">expiresAt + 2 min</td><td>The flight's sweep frees the seat only if the order died. Pinned (no deadline) at Pay</td></tr>
-    <tr class="grp"><td colspan="3">PAYMENT · ValidatePaymentCode</td></tr>
-    <tr><th>ScheduleToClose</th><td class="v">10 s</td><td>Total: 10 s across all attempts, including waits</td></tr>
-    <tr><th>StartToClose</th><td class="v">3 s</td><td>Per attempt; a hang counts as a failed attempt</td></tr>
-    <tr><th>Retry policy</th><td class="v">3 attempts, 500 ms apart</td><td>Fixed interval (backoff 1.0)</td></tr>
-    <tr><th>Gateway</th><td class="v">1 s, 15% decline</td><td><code>00000</code> always declines (~4 s) · <code>99999</code> hangs (~10 s)</td></tr>
-    <tr class="grp"><td colspan="3">EVERYTHING ELSE</td></tr>
-    <tr><th>Flight activities</th><td class="v">10 s per attempt</td><td>Retried until done: order and flight must never disagree</td></tr>
-    <tr><th>SSE poll</th><td class="v">500 ms</td><td>Twice a second, the server asks that flight's FlightWorkflow for its seat map (a Temporal Query); same for the order</td></tr>
-    <tr><th>SSE heartbeat</th><td class="v">15 s</td><td>Keeps idle streams open through nginx</td></tr>
-    <tr><th>Browser countdown</th><td class="v">250 ms</td><td>Computed from expiresAt; the server never sends ticks</td></tr>
+    <tr><th>Hold clock <small>expiresAt · OrderWorkflow</small></th><td class="v">15 min</td><td>Starts with the order, reset by every seat change, frozen at Pay. When it fires: EXPIRED, and the order releases its seats.</td></tr>
+    <tr><th>Flight backup <small>holdUntil · FlightWorkflow</small></th><td class="v">expiresAt + 2 min</td><td>A second deadline the flight keeps for each held seat, in case the order workflow dies and never releases it: the flight's own sweep frees the seat then. The 2 extra minutes keep it from firing before the order's clock. Removed (pinned) once Pay starts.</td></tr>
    </tbody>
   </table></div>
 
-  <h3>Two clocks guard a held seat</h3>
+  <h4>Two clocks guard a held seat</h4>
   <p class="muted">The order's clock is the rule the user sees. The flight's <code>holdUntil</code> is a later backup that only matters if the order dies without releasing or booking.</p>
   <figure class="map narrow" style="margin-top:14px">
    <svg viewBox="0 0 900 250" role="img" aria-label="Timeline from 10:00 to 10:25. The order picks a seat at 10:00 and changes it at 10:05, which resets both clocks: the order's expiresAt to 10:20 and the flight's holdUntil to 10:22. At 10:19 the user pays: the order clock freezes and the flight hold is pinned with no deadline.">
@@ -539,7 +513,17 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    <div class="mg"><b>Pinned at Pay</b>The deadline is removed before any money moves, so the seats can't be lost mid-payment. The order always ends by booking or releasing them.</div>
   </div>
 
-  <h3>Payment attempts inside the 10 s budget</h3>
+  <h3>4.2 Payment</h3>
+  <div class="scroll"><table class="matrix">
+   <thead><tr><th>Timer</th><th>Value</th><th>Rule</th></tr></thead>
+   <tbody>
+    <tr><th>ScheduleToClose</th><td class="v">10 s</td><td>Total: 10 s across all attempts, including waits</td></tr>
+    <tr><th>StartToClose</th><td class="v">3 s</td><td>Per attempt; a hang counts as a failed attempt</td></tr>
+    <tr><th>Retry policy</th><td class="v">3 attempts, 500 ms apart</td><td>Fixed interval (backoff 1.0)</td></tr>
+    <tr><th>Gateway</th><td class="v">1 s, 15% decline</td><td><code>00000</code> always declines (~4 s) · <code>99999</code> hangs (~10 s)</td></tr>
+   </tbody>
+  </table></div>
+  <h4>Attempts inside the 10 s budget</h4>
   <p class="muted">Time 0 is when ValidatePaymentCode is scheduled, after the hold is pinned. Temporal runs the retries; workflow code only sees the final result.</p>
   <figure class="map narrow" style="margin-top:14px">
    <svg viewBox="0 0 900 250" role="img" aria-label="Payment attempts on a 0 to 10 second axis. Code 12345: one 1-second attempt, approved. Code 00000: three 1-second attempts with 500 ms waits, all declined, PAYMENT_FAILED at about 4 seconds. Code 99999: two attempts cut at 3 seconds each, then a third cut by the 10-second total budget, PAYMENT_FAILED at 10 seconds.">
@@ -582,11 +566,11 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     <tr><th>Unit</th><td class="m">make unit</td><td>Seat conflicts, pinned holds, expiry sweep · decline threshold, idempotent charge · hold clamp, trace text · search, stable fares</td></tr>
     <tr><th>Workflow</th><td class="m">make workflow</td><td>Time-skipping, so minutes run in ms: 15-min expiry and reset, timer frozen while paying, 3 declines, 3 timeouts, double pay, cancel rules · atomic hold replace, ContinueAsNew. Replay of 2 recorded histories: a code change can't break running workflows</td></tr>
     <tr><th>API</th><td class="m">make api</td><td>~5 s, 7 curl checks: one booking and one cancel through nginx → server → Temporal, SSE through the proxy</td></tr>
-    <tr><th>E2E</th><td class="m">make e2e</td><td>Playwright on the live stack: R-01…R-08, one test per spec rule · J1…J5, stories that cross rules or need the real UI</td></tr>
+    <tr><th>E2E</th><td class="m">make e2e</td><td>Playwright on the live stack: R-01…R-07, one test per spec rule · J1…J5, stories that cross rules or need the real UI. <code>make e2e-headed</code> runs them in a visible browser</td></tr>
    </tbody>
   </table></div>
   <h3>E2E: spec rules</h3>
-  <p class="muted">Codes: <code>00000</code> waits 1 s then always declines; <code>99999</code> hangs past the 3 s attempt timeout. Short holds come from <code>holdSeconds</code> on <code>POST /api/orders</code>. Watch them with <code>make rules</code>.</p>
+  <p class="muted">Codes: <code>00000</code> waits 1 s then always declines; <code>99999</code> hangs past the 3 s attempt timeout. Short holds come from <code>holdSeconds</code> on <code>POST /api/orders</code>. Watch them with <code>make rules</code>, or click a test in the Lab’s Browser tests card (start it with <code>make runner</code>).</p>
   <div class="scroll"><table class="matrix">
    <thead><tr><th>ID</th><th>Spec rule</th><th>How (sped up)</th><th>Pass when</th></tr></thead>
    <tbody>
@@ -597,21 +581,20 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     <tr><td class="v">R‑05</td><td>15-min hold, auto-release</td><td>6 s hold; a second window watches</td><td>EXPIRED; seat frees live on the other map</td></tr>
     <tr><td class="v">R‑06</td><td>Timer refresh</td><td>8 s hold; change seat halfway</td><td>Alive past the first deadline; expires at the new one</td></tr>
     <tr><td class="v">R‑07</td><td>Seat inventory</td><td>API: 12 orders race one seat</td><td>Exactly one 200, 11 × 409</td></tr>
-    <tr><td class="v">R‑08</td><td>Real-time status</td><td>Browser: pay <code>12345</code></td><td>Countdown ticks; PAYING → final status over SSE, no reload</td></tr>
    </tbody>
   </table></div>
   <h3>E2E: journeys</h3>
   <div class="scroll"><table class="matrix">
    <thead><tr><th>ID</th><th>Story</th><th>Adds</th></tr></thead>
    <tbody>
-    <tr><td class="v">J1</td><td>Family of 3, seats side by side</td><td>Happy path end to end: total = 3 × fare, confirmation code, seats BOOKED</td></tr>
+    <tr><td class="v">J1</td><td>Family of 3, seats side by side</td><td>Happy path end to end: total = 3 × fare, confirmation code, seats BOOKED. Also proves real-time status: countdown ticks, PAYING, booking over SSE with no reload</td></tr>
     <tr><td class="v">J2</td><td>Two windows race for the last window seat</td><td>The loser sees "just taken" live and recovers</td></tr>
     <tr><td class="v">J3</td><td>Start over with seats held</td><td>Cancel frees the seat at once, live on another window</td></tr>
     <tr><td class="v">J4</td><td>Double-click Pay, second Pay, reload</td><td>One charge; booking survives a reload</td></tr>
-    <tr><td class="v">J5</td><td>Worker stopped mid-payment (opt-in)</td><td>Temporal durability: the order confirms after restart</td></tr>
+    <tr><td class="v">J5</td><td>Worker stopped mid-payment (runs last, alone)</td><td>Temporal durability: the order confirms after restart</td></tr>
    </tbody>
   </table></div>
-  <p class="muted" style="margin-top:14px">Last run, 2026-12-18: <code>./test.sh</code> all stages pass; Playwright 12 passed, 1 opt-in skipped (58 s).</p>
+  <p class="muted" style="margin-top:14px">Last run, 2026-12-19: <code>make e2e</code> all 12 e2e tests pass, J5 included.</p>
  </div>
 </section>
 
