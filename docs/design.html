@@ -71,6 +71,7 @@ nav a:hover,nav a:focus-visible{border-color:var(--accent);color:var(--accent)}
 .blocks div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-size:14px;box-shadow:var(--shadow);position:relative;overflow:hidden;color:var(--soft)}
 .blocks div::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--c,var(--accent))}
 .blocks b{display:block;margin-bottom:6px;color:var(--ink);font-weight:650}
+.blocks ul{margin:0;padding-left:16px;display:grid;gap:3px}
 h4{font-size:14px;font-weight:650;margin:24px 0 10px;color:var(--ink)}
 @media (max-width:1000px){.blocks{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.blocks{grid-template-columns:minmax(0,1fr)}}
@@ -289,10 +290,10 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
   <h2><span class="no">3</span>System architecture</h2>
   <p class="muted">Four building blocks. The browser talks HTTP to the server; everything else goes through Temporal.</p>
   <div class="blocks">
-   <div><b>Workflows</b><span>OrderWorkflow per order, FlightWorkflow per flight. They hold all business state and run one Update at a time.</span></div>
-   <div style="--c:var(--brown)"><b>Activities</b><span>The only code that touches the outside: payment, charge, confirmation, and calls into the flight. Temporal retries them.</span></div>
-   <div style="--c:var(--ok)"><b>HTTP interfaces</b><span>REST for actions, SSE for live state. The server is stateless: it only turns HTTP into Temporal calls.</span></div>
-   <div style="--c:var(--mag)"><b>Persistence</b><span>Temporal's event histories in <code>temporal.db</code>. Workflow state is rebuilt from them by replay.</span></div>
+   <div><b>Workflows</b><ul><li>OrderWorkflow: one per order</li><li>FlightWorkflow: one per flight</li><li>Hold all business state</li><li>Run one Update at a time</li></ul></div>
+   <div style="--c:var(--brown)"><b>Activities</b><ul><li>All outside calls live here</li><li>Payment, charge, confirmation</li><li>Calls into the flight</li><li>Retried by Temporal</li></ul></div>
+   <div style="--c:var(--ok)"><b>HTTP interfaces</b><ul><li>REST for actions</li><li>SSE for live state</li><li>Stateless server</li><li>Turns HTTP into Temporal calls</li></ul></div>
+   <div style="--c:var(--mag)"><b>Persistence</b><ul><li>Event histories in <code>temporal.db</code></li><li>The only thing on disk</li><li>Workflow state rebuilt by replay</li></ul></div>
   </div>
 
   <h3>3.1 Workflows</h3>
