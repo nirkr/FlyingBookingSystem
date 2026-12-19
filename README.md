@@ -10,7 +10,7 @@ Seat booking for flights. Users hold seats for 15 minutes (each seat change rest
 | 2. Run all tests | `./test.sh` | PASS/FAIL per layer, ~1.5 min warm |
 | 3. Read the design | [docs/design.html](docs/design.html) | Decisions, architecture, timers, tests |
 
-Also: [docs/DECISIONS.md](docs/DECISIONS.md) (every decision and why) · [docs/media/demo.mp4](docs/media/demo.mp4) (53 s demo).
+Also: [docs/DECISIONS.md](docs/DECISIONS.md) (every decision and why).
 
 | To | You need |
 |---|---|
