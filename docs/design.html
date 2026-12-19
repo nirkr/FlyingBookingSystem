@@ -5,124 +5,144 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flight booking system - design</title>
 <meta name="claude:search" content="Design of a flight seat booking system on Temporal: requirements, design decisions, architecture map, the two workflows, a step-through simulator, every timer and wait, persistence and restarts, and the test layers.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
-  --sea:light-dark(#bfe3ee,#0d1c24);--land:light-dark(#fbfbf2,#12262f);--ink:light-dark(#13242e,#e8efe9);
-  --soft:light-dark(#4b5d66,#a9bcc2);--brown:light-dark(#a8551b,#e39a5f);--mag:light-dark(#d6127e,#ff5cad);
-  --line:light-dark(#c9d3c6,#2c4652);--card:light-dark(#ffffff,#183340);--wash:light-dark(#eef6f0,#163038)}
+  --bg:light-dark(#f7f8fa,#0e1116);--sea:light-dark(#eef1f5,#12161d);--card:light-dark(#ffffff,#171c24);--land:var(--card);
+  --ink:light-dark(#111827,#e6e9ee);--soft:light-dark(#5b6472,#9aa3b2);
+  --line:light-dark(#e3e7ed,#272e3a);--line2:light-dark(#cdd3dc,#38414f);--wash:light-dark(#f3f5f8,#1c222c);
+  --accent:light-dark(#3651c9,#8aa2ff);--accent-soft:light-dark(#eef1fd,#1d2440);
+  --mag:light-dark(#c2255c,#f0679a);--brown:light-dark(#b45309,#f0a742);--ok:light-dark(#2f7d4f,#6fcf97);
+  --shadow:0 1px 2px rgb(16 24 40 / .05),0 1px 3px rgb(16 24 40 / .06);
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:24px}
-body{margin:0;background:var(--land);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{line-height:1.05;margin:0;font-weight:800}
-h1{font-size:clamp(32px,5vw,52px)}
-h2{font-size:clamp(26px,3.4vw,38px);margin-bottom:8px}
-h2 .no{color:var(--mag);margin-right:12px}
-h3{font-size:20px;margin:28px 0 10px}
-p{margin:0 0 12px;max-width:70ch}
-code,.mono{font-family:"Overpass Mono",ui-monospace,monospace;font-size:14px}
-code{overflow-wrap:anywhere}
-.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(28px,3.6vw,40px);line-height:1.1;font-weight:700}
+h2{font-size:clamp(22px,2.4vw,28px);line-height:1.2;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:12px}
+h2 .no{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--accent);color:light-dark(#fff,#0e1116);font-size:15px;font-weight:700;flex:none}
+h3{font-size:16px;font-weight:650;margin:32px 0 10px}
+p{margin:0 0 12px;max-width:72ch}
+code,.mono{font-family:var(--mono);font-size:.86em}
+code{overflow-wrap:anywhere;background:var(--wash);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre code,.matrix td.m code{background:none;border:0;padding:0}
+.band{padding-block:clamp(32px,4vw,56px);padding-inline:max(4vw,16px);border-top:1px solid var(--line)}
+.wrap{max-width:1160px;margin:0 auto}
 .sea{background:var(--sea)}
 .muted{color:var(--soft)}
 .scroll{overflow-x:auto}
-svg{display:block;max-width:100%;height:auto}
-svg text{fill:currentColor;font-family:Overpass,system-ui,sans-serif}
+svg{display:block;max-width:100%;height:auto;margin-inline:auto}
+svg text{fill:currentColor;font-family:var(--sans)}
 figure{margin:0}
-figcaption{color:var(--soft);font-size:14px;margin-top:10px;max-width:80ch}
+figcaption{color:var(--soft);font-size:13px;margin-top:12px;max-width:80ch}
+.map{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(12px,2vw,22px);box-shadow:var(--shadow)}
+.narrow{max-width:900px}
+.narrow svg{max-width:860px}
 
 /* hero */
-.eyebrow{font-weight:600;color:var(--soft);font-size:15px;margin-bottom:8px}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(16px,3vw,40px);align-items:start}
-.legend{background:var(--land);border:2px solid var(--ink);padding:18px 20px;font-size:15px}
-.legend h3{font-size:17px;margin:0 0 10px}
-.legend dl{margin:0;display:grid;gap:10px}
-.legend dt{font-weight:800}
-.legend dd{margin:0;color:var(--soft)}
-.map{background:var(--land);border:2px solid var(--ink);padding:clamp(8px,1.5vw,18px)}
-nav.scroll{display:flex;gap:6px;margin-top:18px;white-space:nowrap}
-nav a{color:var(--ink);text-decoration:none;border:1.5px solid var(--ink);padding:8px 14px;font-weight:600;font-size:15px;flex:none}
-nav a:hover,nav a:focus-visible{background:var(--ink);color:var(--land)}
+header.band{background:var(--card);border-top:0;border-bottom:1px solid var(--line)}
+.eyebrow{font-weight:600;color:var(--accent);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:clamp(16px,2.5vw,28px);align-items:start}
+.hero .map{background:var(--bg);box-shadow:none}
+.legend{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:18px 20px;font-size:14px}
+.legend h3{font-size:13px;margin:0 0 12px;color:var(--soft);text-transform:uppercase;letter-spacing:.06em}
+.legend dl{margin:0;display:grid;gap:14px}
+.legend dt{font-weight:650}
+.legend dd{margin:2px 0 0;color:var(--soft)}
+nav.scroll{display:flex;gap:8px;margin-top:22px;white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line2);border-radius:999px;padding:6px 14px;font-weight:550;font-size:14px;flex:none;background:var(--card)}
+nav a:hover,nav a:focus-visible{border-color:var(--accent);color:var(--accent)}
 
 /* cards */
-.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
-.cards div{background:var(--card);border:1.5px solid var(--line);border-top:4px solid var(--ink);padding:12px 14px;font-size:15px}
-.cards b{display:block;margin-bottom:6px}
-.cards ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+.cards div,.rules div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-size:14px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.cards div::before,.rules div::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--c,var(--accent))}
+.cards b,.rules b{display:block;margin-bottom:8px;font-weight:650;font-size:14px}
+.cards ul{margin:0;padding-left:18px;display:grid;gap:4px;color:var(--soft)}
+.cards li::marker{color:var(--c,var(--accent))}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.rules div{color:var(--soft)}
+.rules b{color:var(--ink)}
+.rules div.mg{--c:var(--mag)}.rules div.br{--c:var(--brown)}
 
 /* workflow columns */
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,36px)}
-.panel{background:var(--card);border:1.5px solid var(--line);padding:clamp(14px,2vw,22px)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2vw,24px);box-shadow:var(--shadow)}
 .panel h3{margin-top:0}
-.rows{display:grid;gap:0;margin-top:14px;border-top:1.5px solid var(--line)}
-.row{display:grid;grid-template-columns:86px minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
-.row b{font-family:"Overpass Mono",monospace;font-size:14px}
-.row .to{grid-column:2;color:var(--soft);font-size:14px}
-.chip{align-self:start;justify-self:start;font-size:13px;font-weight:600;padding:2px 8px;border:1.5px solid currentColor}
-.k-update{color:var(--mag)}.k-query{color:var(--brown)}.k-timer{color:var(--soft)}.k-loop{color:var(--ink)}
+.panel svg{max-width:560px}
+.panel svg rect,.map svg rect:not([fill]){rx:5px}
+.panel svg g[stroke-width="2"]{stroke-width:1.6}
+.rows{display:grid;margin-top:16px;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.row:last-child{border-bottom:0}
+.row b{font-family:var(--mono);font-size:13px;font-weight:600}
+.row .to{grid-column:2;color:var(--soft);font-size:13px}
+.chip{align-self:start;justify-self:start;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,currentColor 12%,transparent)}
+.k-update{color:var(--mag)}.k-query{color:var(--accent)}.k-timer{color:var(--brown)}.k-loop{color:var(--soft)}
 
 /* simulator */
-.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 18px}
-button{font:600 16px Overpass,system-ui,sans-serif;min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:var(--land);color:var(--ink);cursor:pointer}
-button[aria-pressed=true]{background:var(--ink);color:var(--land)}
-button:disabled{opacity:.35;cursor:default}
-button:focus-visible,a:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
-.stepno{font-weight:800;margin-left:auto}
-.walk{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(14px,2.5vw,28px);align-items:start}
-.seq{background:var(--card);border:1.5px solid var(--line);padding:12px 10px 6px;min-width:620px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:14px 0 16px}
+button{font:550 14px var(--sans);min-height:36px;padding:6px 14px;border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stepno{font-weight:600;margin-left:auto;color:var(--soft);font-size:14px}
+.walk{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+.seq{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 10px 6px;min-width:620px;box-shadow:var(--shadow)}
 .lanes,.srow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:relative}
-.lanes div{text-align:center;font-weight:800;font-size:14px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
-.srow{min-height:44px;cursor:pointer}
+.lanes div{text-align:center;font-weight:600;font-size:12px;color:var(--soft);text-transform:uppercase;letter-spacing:.04em;padding-bottom:8px;border-bottom:1px solid var(--line2)}
+.srow{min-height:40px;cursor:pointer}
 .srow::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/12 - 1px),var(--line) calc(100%/12 - 1px) calc(100%/12),transparent calc(100%/12) calc(100%/6))}
-.arrow{position:absolute;top:24px;height:2px;background:currentColor}
-.arrow::after{content:"";position:absolute;top:-5px;border:6px solid transparent}
-.arrow.r::after{right:-2px;border-left:9px solid currentColor;border-right:0}
-.arrow.l::after{left:-2px;border-right:9px solid currentColor;border-left:0}
-.self{position:absolute;top:14px;width:22px;height:18px;border:2px solid currentColor;border-left:0;border-radius:0 10px 10px 0}
-.lbl{position:absolute;top:4px;font-size:13px;white-space:nowrap;transform:translateX(-50%);background:var(--card);padding:0 4px;line-height:1.3}
-.srow{color:var(--line)}
+.arrow{position:absolute;top:22px;height:2px;background:currentColor}
+.arrow::after{content:"";position:absolute;top:-4px;border:5px solid transparent}
+.arrow.r::after{right:-2px;border-left:8px solid currentColor;border-right:0}
+.arrow.l::after{left:-2px;border-right:8px solid currentColor;border-left:0}
+.self{position:absolute;top:12px;width:20px;height:16px;border:2px solid currentColor;border-left:0;border-radius:0 9px 9px 0}
+.lbl{position:absolute;top:3px;font-size:12px;white-space:nowrap;transform:translateX(-50%);background:var(--card);padding:0 4px;line-height:1.3}
+.srow{color:var(--line2)}
 .srow.done{color:var(--soft)}
-.srow.now{color:var(--mag)}
-.srow.now .lbl{font-weight:800;color:var(--mag)}
+.srow.now{color:var(--accent)}
+.srow.now .lbl{font-weight:650;color:var(--accent)}
 .srow.done .lbl{color:var(--ink)}
-.srow.todo .lbl{color:var(--soft);opacity:.6}
-.side{display:grid;gap:14px}
-.side .panel h3{font-size:16px;margin-bottom:8px}
-.say{font-size:17px;border-left:4px solid var(--mag);padding:4px 0 4px 12px;margin:0}
-.tape{display:flex;flex-direction:column;gap:3px;max-height:230px;overflow-y:auto}
-.ev{font-family:"Overpass Mono",monospace;font-size:13px;padding:3px 8px;background:var(--wash);border-left:3px solid var(--line)}
-.ev.new{border-left-color:var(--mag);background:color-mix(in srgb,var(--mag) 14%,var(--card))}
+.srow.todo .lbl{color:var(--soft);opacity:.55}
+.side{display:grid;gap:12px}
+.side .panel{padding:14px 16px}
+.side .panel h3{font-size:12px;margin-bottom:8px;color:var(--soft);text-transform:uppercase;letter-spacing:.05em}
+.say{font-size:15px;background:var(--accent-soft);border-radius:10px;padding:12px 14px;margin:0;max-width:none}
+.tape{display:flex;flex-direction:column;gap:3px;max-height:220px;overflow-y:auto}
+.ev{font-family:var(--mono);font-size:12px;padding:3px 8px;background:var(--wash);border-left:2px solid var(--line2);border-radius:0 4px 4px 0}
+.ev.new{border-left-color:var(--accent);background:var(--accent-soft)}
 .ev i{font-style:normal;color:var(--soft)}
-.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;font-family:"Overpass Mono",monospace;font-size:13px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;font-family:var(--mono);font-size:12px}
 .kv span:nth-child(odd){color:var(--soft)}
-.kv .chg{color:var(--mag);font-weight:600}
+.kv .chg{color:var(--accent);font-weight:600}
 
 /* tables, code */
-pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;font:13px/1.5 "Overpass Mono",monospace;overflow-x:auto}
-.matrix{border-collapse:collapse;width:100%;min-width:760px;font-size:14px;background:var(--card)}
-.matrix th,.matrix td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
-.matrix thead th{background:var(--ink);color:var(--land);font-weight:600}
+pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font:12.5px/1.6 var(--mono);overflow-x:auto;box-shadow:var(--shadow)}
+.scroll:has(>.matrix){background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.matrix{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+.matrix th,.matrix td{border-bottom:1px solid var(--line);padding:10px 14px;text-align:left;vertical-align:top}
+.matrix tbody tr:last-child>*{border-bottom:0}
+.matrix thead th{background:var(--wash);color:var(--soft);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line2)}
 .matrix tbody th{font-weight:600}
-.matrix tbody th small{display:block;font-weight:400;color:var(--soft)}
+.matrix tbody th small{display:block;font-weight:400;color:var(--soft);font-size:12px}
 .matrix.slim{min-width:0}
-.matrix td.m{font-family:"Overpass Mono",monospace;font-size:13px}
+.matrix td.m{font-family:var(--mono);font-size:12.5px}
 .matrix td.v{font-weight:600;white-space:nowrap}
-.matrix tr.grp td{background:var(--wash);font-weight:800;font-size:13px;letter-spacing:.04em}
-.c{font-weight:600;white-space:nowrap}
-.c-kept{color:light-dark(#1f6b3a,#7fd69b)}
+.matrix tr.grp td{background:var(--sea);color:var(--accent);font-weight:650;font-size:11.5px;letter-spacing:.06em;padding-block:7px}
+.matrix tbody tr:not(.grp):hover>*{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
+.c{font-weight:600;white-space:nowrap;font-size:13px}
+.c::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:1px}
+.c-kept{color:var(--ok)}
 .c-rebuilt{color:var(--brown)}
 .c-lost{color:var(--mag)}
-.callout{border-left:4px solid var(--mag);background:var(--card);padding:12px 16px;margin-top:16px;font-size:15px;max-width:none}
-.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
-.rules div{background:var(--card);border:1.5px solid var(--line);border-top:4px solid var(--ink);padding:12px 14px;font-size:15px}
-.rules div.mg{border-top-color:var(--mag)}.rules div.br{border-top-color:var(--brown)}
-.rules b{display:block;margin-bottom:4px}
-.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:12px 0 0}
+.callout{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;background:var(--card);padding:12px 16px;margin-top:16px;font-size:14px;max-width:none;box-shadow:var(--shadow)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--soft);margin:14px 0 0;justify-content:center}
 .key span{display:inline-flex;align-items:center;gap:6px}
-.key i{display:inline-block;width:22px;height:12px;border:1.5px solid var(--ink)}
+.key i{display:inline-block;width:20px;height:11px;border:1.5px solid var(--ink);border-radius:3px}
 @media (max-width:1000px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:900px){.hero,.two,.walk,.rules{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.cards{grid-template-columns:minmax(0,1fr)}}
@@ -230,9 +250,9 @@ pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;
   <p class="muted">What the spec asks.</p>
   <div class="cards">
    <div><b>Order and inventory</b><ul><li>One workflow for the whole order</li><li>Seat inventory in Temporal</li></ul></div>
-   <div style="border-top-color:var(--brown)"><b>Seat hold</b><ul><li>Hold N seats for 15 min</li><li>Timer refresh on seat change</li><li>Auto-release</li></ul></div>
-   <div style="border-top-color:var(--mag)"><b>Payment</b><ul><li>5-digit code</li><li>10 s timeout</li><li>3 retry attempts</li><li>15% failure rate</li><li>Success: charge, book, confirm</li></ul></div>
-   <div style="border-top-color:var(--soft)"><b>Live</b><ul><li>Seat timer and order status always visible</li></ul></div>
+   <div style="--c:var(--brown)"><b>Seat hold</b><ul><li>Hold N seats for 15 min</li><li>Timer refresh on seat change</li><li>Auto-release</li></ul></div>
+   <div style="--c:var(--mag)"><b>Payment</b><ul><li>5-digit code</li><li>10 s timeout</li><li>3 retry attempts</li><li>15% failure rate</li><li>Success: charge, book, confirm</li></ul></div>
+   <div style="--c:var(--ok)"><b>Live</b><ul><li>Seat timer and order status always visible</li></ul></div>
   </div>
   <p class="muted" style="margin-top:14px">Out of scope: accounts and auth, a real payment gateway, refunds, multi-leg trips.</p>
  </div>
@@ -303,19 +323,19 @@ pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;
     <figure>
      <svg viewBox="0 0 560 290" role="img" aria-label="Seat states: AVAILABLE to HELD on ReplaceHold, HELD to BOOKED on ConfirmSeats, HELD back to AVAILABLE on ReleaseSeats or when the sweep finds holdUntil passed; ReplaceHold from the same order keeps the seat held.">
       <g fill="none" stroke="currentColor" stroke-width="2">
-       <rect x="20" y="125" width="140" height="44"/><rect x="230" y="125" width="110" height="44" stroke="var(--mag)"/><rect x="420" y="125" width="125" height="44" stroke-width="3"/>
+       <rect x="20" y="125" width="140" height="44"/><rect x="230" y="125" width="110" height="44" stroke="var(--mag)"/><rect x="432" y="125" width="120" height="44" stroke-width="2.5"/>
        <path d="M110 125 C 140 60, 230 60, 260 123" marker-end="url(#ah)"/>
        <path d="M265 169 C 235 235, 140 235, 110 171" marker-end="url(#ah)" stroke-dasharray="5 4"/>
-       <line x1="340" y1="147" x2="418" y2="147" marker-end="url(#ah)"/>
+       <line x1="340" y1="147" x2="430" y2="147" marker-end="url(#ah)"/>
        <path d="M300 125 C 300 85, 340 85, 330 123" marker-end="url(#ah)"/>
       </g>
       <g font-size="14" font-weight="800" text-anchor="middle">
-       <text x="90" y="152">AVAILABLE</text><text x="285" y="152">HELD</text><text x="482" y="152">BOOKED</text>
+       <text x="90" y="152">AVAILABLE</text><text x="285" y="152">HELD</text><text x="492" y="152">BOOKED</text>
       </g>
       <g font-size="13" text-anchor="middle">
        <text x="160" y="72">ReplaceHold</text>
        <text x="350" y="78">same order re-sends</text>
-       <text x="380" y="139">ConfirmSeats</text>
+       <text x="386" y="139" font-size="12">ConfirmSeats</text>
        <text x="185" y="248">ReleaseSeats, or sweep</text><text x="185" y="264">after holdUntil</text>
       </g>
      </svg>
@@ -394,7 +414,7 @@ pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;
 
   <h3>Two clocks guard a held seat</h3>
   <p class="muted">The order's clock is the rule the user sees. The flight's <code>holdUntil</code> is a later backup that only matters if the order dies without releasing or booking.</p>
-  <figure class="map" style="margin-top:14px">
+  <figure class="map narrow" style="margin-top:14px">
    <svg viewBox="0 0 900 250" role="img" aria-label="Timeline from 10:00 to 10:25. The order picks a seat at 10:00 and changes it at 10:05, which resets both clocks: the order's expiresAt to 10:20 and the flight's holdUntil to 10:22. At 10:19 the user pays: the order clock freezes and the flight hold is pinned with no deadline.">
     <g stroke="currentColor" stroke-width="2" fill="none">
      <line x1="120" y1="205" x2="880" y2="205"/>
@@ -402,30 +422,30 @@ pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;
      <line x1="270" y1="40" x2="270" y2="200" stroke-dasharray="4 4" stroke-width="1.5"/>
      <line x1="690" y1="40" x2="690" y2="200" stroke-dasharray="4 4" stroke-width="1.5"/>
     </g>
-    <g font-size="12" text-anchor="middle"><text x="120" y="226">10:00</text><text x="270" y="226">10:05</text><text x="420" y="226">10:10</text><text x="570" y="226">10:15</text><text x="720" y="226">10:20</text><text x="870" y="226">10:25</text></g>
-    <g font-size="12">
-     <text x="120" y="34">pick seats</text><text x="276" y="34">seat change → both clocks reset</text>
-     <text x="684" y="34" text-anchor="end">Pay → order clock frozen, hold pinned</text>
+    <g font-size="13" text-anchor="middle"><text x="120" y="226">10:00</text><text x="270" y="226">10:05</text><text x="420" y="226">10:10</text><text x="570" y="226">10:15</text><text x="720" y="226">10:20</text><text x="870" y="226">10:25</text></g>
+    <g font-size="13">
+     <text x="120" y="34">pick seats</text><text x="276" y="34">seat change: both clocks reset</text>
+     <text x="684" y="34" text-anchor="end">Pay: clock frozen, hold pinned</text>
     </g>
     <g font-size="14" font-weight="800"><text x="10" y="76">Order clock</text><text x="10" y="146">Flight hold</text></g>
-    <g font-size="12" class="muted"><text x="10" y="92">expiresAt</text><text x="10" y="162">holdUntil</text></g>
+    <g font-size="13" class="muted"><text x="10" y="92">expiresAt</text><text x="10" y="162">holdUntil</text></g>
     <rect x="120" y="62" width="150" height="16" fill="var(--line)"/>
-    <rect x="270" y="62" width="420" height="16" fill="currentColor"/>
+    <rect x="270" y="62" width="420" height="16" rx="3" fill="var(--accent)"/>
     <rect x="690" y="62" width="120" height="16" fill="var(--wash)" stroke="currentColor" stroke-dasharray="4 3"/>
-    <text x="750" y="56" font-size="12" text-anchor="middle">frozen while paying</text>
+    <text x="750" y="56" font-size="13" text-anchor="middle">frozen while paying</text>
     <line x1="720" y1="58" x2="720" y2="82" stroke="var(--mag)" stroke-width="2"/>
-    <text x="726" y="98" font-size="12" style="fill:var(--mag)">expiresAt 10:20</text>
+    <text x="726" y="98" font-size="13" style="fill:var(--mag)">expiresAt 10:20</text>
     <rect x="120" y="132" width="150" height="16" fill="var(--line)"/>
     <rect x="270" y="132" width="420" height="16" fill="var(--brown)"/>
     <rect x="690" y="132" width="190" height="16" fill="color-mix(in srgb,var(--mag) 22%,transparent)" stroke="var(--mag)"/>
-    <text x="810" y="126" font-size="12" text-anchor="middle" style="fill:var(--mag)">pinned: no deadline</text>
+    <text x="810" y="126" font-size="13" text-anchor="middle" style="fill:var(--mag)">pinned: no deadline</text>
     <line x1="780" y1="128" x2="780" y2="152" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"/>
-    <text x="780" y="170" font-size="12" text-anchor="middle">was 10:22 (removed by pin)</text>
+    <text x="780" y="170" font-size="13" text-anchor="middle">was 10:22 (removed by pin)</text>
     <path d="M720 186 H780" stroke="currentColor" stroke-width="1.5" marker-start="url(#ah)" marker-end="url(#ah)"/>
-    <text x="788" y="190" font-size="12">+2 min grace</text>
+    <text x="788" y="190" font-size="13">+2 min grace</text>
    </svg>
   </figure>
-  <div class="rules">
+  <div class="rules narrow">
    <div><b>Order clock · expiresAt</b>15 minutes, reset on every seat change, frozen at Pay. When it fires, the order releases its own seats.</div>
    <div class="br"><b>Flight hold · holdUntil = expiresAt + 2 min</b>Sent with every seat change. Only used if the order died: the flight's sweep frees the seat. The 2 minutes cover a Pay in the last second.</div>
    <div class="mg"><b>Pinned at Pay</b>The deadline is removed before any money moves, so the seats can't be lost mid-payment. The order always ends by booking or releasing them.</div>
@@ -433,30 +453,30 @@ pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;
 
   <h3>Payment attempts inside the 10 s budget</h3>
   <p class="muted">Time 0 is when ValidatePaymentCode is scheduled, after the hold is pinned. Temporal runs the retries; workflow code only sees the final result.</p>
-  <figure class="map" style="margin-top:14px">
+  <figure class="map narrow" style="margin-top:14px">
    <svg viewBox="0 0 900 250" role="img" aria-label="Payment attempts on a 0 to 10 second axis. Code 12345: one 1-second attempt, approved. Code 00000: three 1-second attempts with 500 ms waits, all declined, PAYMENT_FAILED at about 4 seconds. Code 99999: two attempts cut at 3 seconds each, then a third cut by the 10-second total budget, PAYMENT_FAILED at 10 seconds.">
     <g stroke="var(--line)" stroke-width="1">
      <line x1="180" y1="40" x2="180" y2="215"/><line x1="250" y1="40" x2="250" y2="215"/><line x1="320" y1="40" x2="320" y2="215"/><line x1="390" y1="40" x2="390" y2="215"/><line x1="460" y1="40" x2="460" y2="215"/><line x1="530" y1="40" x2="530" y2="215"/><line x1="600" y1="40" x2="600" y2="215"/><line x1="670" y1="40" x2="670" y2="215"/><line x1="740" y1="40" x2="740" y2="215"/><line x1="810" y1="40" x2="810" y2="215"/>
     </g>
-    <g font-size="12" text-anchor="middle" class="muted"><text x="180" y="30">0 s</text><text x="250" y="30">1</text><text x="320" y="30">2</text><text x="390" y="30">3</text><text x="460" y="30">4</text><text x="530" y="30">5</text><text x="600" y="30">6</text><text x="670" y="30">7</text><text x="740" y="30">8</text><text x="810" y="30">9</text></g>
-    <line x1="880" y1="22" x2="880" y2="225" stroke="var(--mag)" stroke-width="3"/>
-    <text x="874" y="18" font-size="12" font-weight="800" text-anchor="end" style="fill:var(--mag)">10 s budget (ScheduleToClose)</text>
+    <g font-size="13" text-anchor="middle" class="muted"><text x="180" y="30">0 s</text><text x="250" y="30">1</text><text x="320" y="30">2</text><text x="390" y="30">3</text><text x="460" y="30">4</text><text x="530" y="30">5</text><text x="600" y="30">6</text><text x="670" y="30">7</text><text x="740" y="30">8</text><text x="810" y="30">9</text></g>
+    <line x1="880" y1="18" x2="880" y2="225" stroke="var(--mag)" stroke-width="3"/>
+    <text x="874" y="12" font-size="13" font-weight="800" text-anchor="end" style="fill:var(--mag)">10 s budget (ScheduleToClose)</text>
     <g font-size="14" font-weight="800"><text x="10" y="70">12345</text><text x="10" y="130">00000</text><text x="10" y="190">99999</text></g>
-    <g font-size="12" class="muted"><text x="10" y="86">approved</text><text x="10" y="146">always declines</text><text x="10" y="206">gateway hangs</text></g>
+    <g font-size="13" class="muted"><text x="10" y="86">approved</text><text x="10" y="146">always declines</text><text x="10" y="206">gateway hangs</text></g>
     <g stroke="currentColor" stroke-width="1.5">
-     <rect x="180" y="56" width="70" height="26" fill="var(--card)"/>
-     <rect x="180" y="116" width="70" height="26" fill="color-mix(in srgb,var(--brown) 22%,var(--card))" stroke="var(--brown)"/>
-     <rect x="285" y="116" width="70" height="26" fill="color-mix(in srgb,var(--brown) 22%,var(--card))" stroke="var(--brown)"/>
-     <rect x="390" y="116" width="70" height="26" fill="color-mix(in srgb,var(--brown) 22%,var(--card))" stroke="var(--brown)"/>
-     <rect x="180" y="176" width="210" height="26" fill="var(--wash)" stroke-dasharray="5 3"/>
-     <rect x="425" y="176" width="210" height="26" fill="var(--wash)" stroke-dasharray="5 3"/>
-     <rect x="670" y="176" width="210" height="26" fill="var(--wash)" stroke-dasharray="5 3"/>
+     <rect rx="4" x="180" y="56" width="70" height="26" fill="var(--card)"/>
+     <rect rx="4" x="180" y="116" width="70" height="26" fill="color-mix(in srgb,var(--brown) 22%,var(--card))" stroke="var(--brown)"/>
+     <rect rx="4" x="285" y="116" width="70" height="26" fill="color-mix(in srgb,var(--brown) 22%,var(--card))" stroke="var(--brown)"/>
+     <rect rx="4" x="390" y="116" width="70" height="26" fill="color-mix(in srgb,var(--brown) 22%,var(--card))" stroke="var(--brown)"/>
+     <rect rx="4" x="180" y="176" width="210" height="26" fill="var(--wash)" stroke-dasharray="5 3"/>
+     <rect rx="4" x="425" y="176" width="210" height="26" fill="var(--wash)" stroke-dasharray="5 3"/>
+     <rect rx="4" x="670" y="176" width="210" height="26" fill="var(--wash)" stroke-dasharray="5 3"/>
     </g>
     <g fill="var(--line)"><rect x="250" y="125" width="35" height="8"/><rect x="355" y="125" width="35" height="8"/><rect x="390" y="185" width="35" height="8"/><rect x="635" y="185" width="35" height="8"/></g>
-    <g font-size="12" font-weight="600"><text x="188" y="74">#1</text><text x="188" y="134">#1</text><text x="293" y="134">#2</text><text x="398" y="134">#3</text><text x="188" y="194">#1 cut at 3 s</text><text x="433" y="194">#2 cut at 3 s</text><text x="678" y="194">#3 cut by the budget</text></g>
-    <text x="262" y="74" font-size="12">→ ChargeUser → CONFIRMED</text>
-    <text x="472" y="134" font-size="12" font-weight="800" style="fill:var(--mag)">PAYMENT_FAILED at ~4 s</text>
-    <text x="874" y="224" font-size="12" font-weight="800" text-anchor="end" style="fill:var(--mag)">PAYMENT_FAILED at 10 s</text>
+    <g font-size="13" font-weight="600"><text x="188" y="74">#1</text><text x="188" y="134">#1</text><text x="293" y="134">#2</text><text x="398" y="134">#3</text><text x="188" y="194">#1 cut at 3 s</text><text x="433" y="194">#2 cut at 3 s</text><text x="678" y="194">#3 cut by the budget</text></g>
+    <text x="262" y="74" font-size="13">→ ChargeUser → CONFIRMED</text>
+    <text x="472" y="134" font-size="13" font-weight="800" style="fill:var(--mag)">PAYMENT_FAILED at ~4 s</text>
+    <text x="874" y="224" font-size="13" font-weight="800" text-anchor="end" style="fill:var(--mag)">PAYMENT_FAILED at 10 s</text>
    </svg>
    <div class="key"><span><i style="background:var(--card)"></i>attempt approved</span><span><i style="background:color-mix(in srgb,var(--brown) 22%,var(--card));border-color:var(--brown)"></i>attempt declined</span><span><i style="background:var(--wash);border-style:dashed"></i>attempt hangs to its 3 s timeout</span><span><i style="background:var(--line);border-color:var(--line);height:6px"></i>500 ms retry wait</span></div>
    <figcaption>Random declines follow the 00000 shape. All three attempts fail about 0.34% of the time (0.15³).</figcaption>
@@ -468,7 +488,7 @@ pre{margin:0;background:var(--card);border:1.5px solid var(--line);padding:14px;
  <div class="wrap">
   <h2><span class="no">5</span>Persistence</h2>
   <p class="muted">Only events are on disk. Everything else is rebuilt from them.</p>
-  <figure class="map" style="margin:18px 0 22px">
+  <figure class="map" style="margin:18px 0 22px;max-width:1000px">
    <svg viewBox="0 0 1000 250" role="img" aria-label="Persistence layers: event histories on disk in temporal.db are replayed by the worker into in-memory workflow state, which the server reads through queries and streams to the browser as JSON snapshots.">
     <g fill="none" stroke="currentColor" stroke-width="2">
      <path d="M30 70 v120 a90 16 0 0 0 180 0 v-120"/><ellipse cx="120" cy="70" rx="90" ry="16"/>
