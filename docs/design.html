@@ -56,7 +56,7 @@ nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line2);border
 nav a:hover,nav a:focus-visible{border-color:var(--accent);color:var(--accent)}
 
 /* cards */
-.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
 .cards div,.rules div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-size:14px;box-shadow:var(--shadow);position:relative;overflow:hidden}
 .cards div::before,.rules div::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--c,var(--accent))}
 .cards b,.rules b{display:block;margin-bottom:8px;font-weight:650;font-size:14px}
@@ -143,9 +143,8 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
 .key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--soft);margin:14px 0 0;justify-content:center}
 .key span{display:inline-flex;align-items:center;gap:6px}
 .key i{display:inline-block;width:20px;height:11px;border:1.5px solid var(--ink);border-radius:3px}
-@media (max-width:1000px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:900px){.hero,.two,.walk,.rules{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){.cards{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.cards{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:no-preference){.srow .arrow,.srow .lbl{transition:color .2s}}
 </style>
 </head>
@@ -249,10 +248,9 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
   <h2><span class="no">1</span>Requirements</h2>
   <p class="muted">What the spec asks.</p>
   <div class="cards">
-   <div><b>Order and inventory</b><ul><li>One workflow for the whole order</li><li>Seat inventory in Temporal</li></ul></div>
-   <div style="--c:var(--brown)"><b>Seat hold</b><ul><li>Hold N seats for 15 min</li><li>Timer refresh on seat change</li><li>Auto-release</li></ul></div>
-   <div style="--c:var(--mag)"><b>Payment</b><ul><li>5-digit code</li><li>10 s timeout</li><li>3 retry attempts</li><li>15% failure rate</li><li>Success: charge, book, confirm</li></ul></div>
-   <div style="--c:var(--ok)"><b>Live</b><ul><li>Seat timer and order status always visible</li></ul></div>
+   <div><b>Order and live status</b><ul><li>One workflow for the whole order</li><li>Seat inventory in Temporal</li><li>Success: charge, book, confirm</li><li>Seat timer and order status always visible</li></ul></div>
+   <div style="--c:var(--brown)"><b>Seat hold</b><ul><li>Hold N seats for 15 min</li><li>Timer refresh on seat change</li><li>Auto-release when the timer fires</li></ul></div>
+   <div style="--c:var(--mag)"><b>Payment</b><ul><li>5-digit code</li><li>10 s timeout</li><li>3 retry attempts</li><li>15% failure rate</li></ul></div>
   </div>
   <p class="muted" style="margin-top:14px">Out of scope: accounts and auth, a real payment gateway, refunds, multi-leg trips.</p>
  </div>
