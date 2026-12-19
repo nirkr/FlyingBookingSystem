@@ -110,7 +110,7 @@ In the visible browser a card at the bottom left shows the test, what it checks 
 | `server/` | Go module: `cmd/server` (REST + SSE), `cmd/worker` (workflows + activities), `internal/{booking,workflows,activities,api,platform,seed}` | `server`, `worker` |
 | `web/` | React + Vite client; `nginx.conf` serves it and proxies `/api` | `web` |
 | `e2e/` | API layer (`api.sh`); e2e layer: Playwright rules and journeys ([PLAN.md](e2e/PLAN.md)) | |
-| `docs/` | Design document, decisions, demo video | |
+| `docs/` | Design document, decisions | |
 | `docker-compose.yml` | The four services: `temporal`, `worker`, `server`, `web` | |
 | `test.sh` | Build + all four test layers | |
 

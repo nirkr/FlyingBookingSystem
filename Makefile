@@ -1,4 +1,4 @@
-.PHONY: test unit workflow vet temporal worker server web dev up down api e2e e2e-headed e2e-rules e2e-rules-headed e2e-journeys e2e-journeys-headed demo seed journeys check video rules runner
+.PHONY: test unit workflow vet temporal worker server web dev up down api e2e e2e-headed e2e-rules e2e-rules-headed e2e-journeys e2e-journeys-headed demo seed journeys check rules runner
 
 # Unit + workflow layers.
 test:
@@ -80,10 +80,6 @@ seed:
 # Build the stack and run every test layer (unit, workflow, api, e2e); see test.sh flags.
 check:
 	./test.sh
-
-# Re-records docs/media/demo.mp4 against the running stack (~70 s).
-video:
-	node e2e/video/record.mts
 
 
 # Local runner for the Lab's "Browser tests" card: headed Playwright on this machine (127.0.0.1:9323).
