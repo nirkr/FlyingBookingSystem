@@ -138,6 +138,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
 .matrix tbody th{font-weight:600}
 .matrix tbody th small{display:block;font-weight:400;color:var(--soft);font-size:12px}
 .matrix.slim{min-width:0}
+.matrix.one th,.matrix.one td{white-space:nowrap}
 .matrix td.m{font-family:var(--mono);font-size:12.5px}
 .matrix td.v{font-weight:600;white-space:nowrap}
 .matrix tr.grp td{background:var(--sea);color:var(--accent);font-weight:650;font-size:11.5px;letter-spacing:.06em;padding-block:7px}
@@ -268,18 +269,16 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
  <div class="wrap">
   <h2><span class="no">2</span>Design decisions</h2>
   <p class="muted">The choices a reviewer is most likely to question. All of them: <code>docs/DECISIONS.md</code>.</p>
-  <div class="scroll" style="margin-top:16px"><table class="matrix">
+  <div class="scroll" style="margin-top:16px"><table class="matrix one">
    <thead><tr><th>Decision</th><th>Why</th><th>Instead of</th></tr></thead>
    <tbody>
-    <tr><th>Seats live in one FlightWorkflow per flight</th><td>Temporal runs a workflow's Updates one at a time, so two users can never claim the same seat at once. No locks to manage.</td><td>Postgres row locks · Redis locks</td></tr>
-    <tr><th>User actions are Temporal Updates, not Signals</th><td>The browser gets an answer straight away: 200, or 409 “seat taken” / 410 “hold expired”. A Signal returns nothing, so the UI would have to poll to learn whether it worked. Bad input is rejected before it reaches history.</td><td>Signals + polling a Query</td></tr>
-    <tr><th>Changing seats swaps the whole set in one step</th><td>The flight checks every new seat, then swaps the old set for the new one. If any seat is taken nothing changes, and the user keeps the seats they had.</td><td>Release the old seats, then hold the new ones (the user can end up with none)</td></tr>
-    <tr><th>The order reaches the flight through an activity</th><td>A workflow can't send an Update to another workflow; an activity can, because it is an ordinary Temporal client. Each call has a fixed Update ID, so a retry is applied only once.</td><td>Signals between workflows (no reply) · child workflow</td></tr>
-    <tr><th>10 s covers all 3 payment attempts; Temporal retries automatically</th><td>Our reading of the spec: the user waits at most 10 s for an answer. The retry policy runs the attempts (3 s each) and enforces the 10 s cap, so there is no retry loop in our code and the user types the code once.</td><td>10 s per attempt (up to 30 s wait) · user retypes the code</td></tr>
-    <tr><th>The flight keeps its own backup deadline per held seat (holdUntil = expiresAt + 2 min)</th><td>Normally the order releases its seats when its clock fires. If an order workflow dies or is terminated, its seats would stay held forever; the flight frees them itself at holdUntil. The 2 extra minutes make sure the backup never fires before the order's own clock.</td><td>Trust every order to release its seats</td></tr>
-    <tr><th>Pin the hold at Pay, charge last</th><td>Once payment starts the seats can't expire, and money moves only after that. Nothing ever needs refunding.</td><td>Charge first, then undo on failure (saga)</td></tr>
-    <tr><th>Live updates over SSE; the server queries Temporal every 500 ms</th><td>Data only flows to the browser, and EventSource reconnects on its own. The server sends a deadline, and the browser runs the countdown itself.</td><td>WebSockets · browser polling</td></tr>
-    <tr><th>Temporal dev server, saved to a SQLite file on a Docker volume</th><td>The spec asks for <code>temporal server start-dev</code>. By default it keeps everything in memory, so a restart would lose every order and seat; <code>--db-filename</code> on a volume keeps them. One container, no separate database to run.</td><td>In-memory dev server · full Temporal cluster on Postgres (production)</td></tr>
+    <tr><th>One workflow per flight owns its seats</th><td>Updates run one at a time, so no double booking</td><td>DB row locks · Redis</td></tr>
+    <tr><th>A seat change is all-or-nothing</th><td>If any new seat is taken, the user keeps the old ones</td><td>Release old, then hold new</td></tr>
+    <tr><th>10 s is the total payment budget</th><td>User waits ≤ 10 s; Temporal retries 3× inside it</td><td>10 s per attempt (30 s wait)</td></tr>
+    <tr><th>Flight keeps a backup deadline (+2 min)</th><td>Frees seats if an order dies; never before the order's clock</td><td>Trust every order to release</td></tr>
+    <tr><th>Pin the hold at Pay, charge last</th><td>Seats can't expire mid-payment; nothing to refund</td><td>Charge first, refund on failure</td></tr>
+    <tr><th>Live updates over SSE</th><td>One-way, reconnects itself; browser runs the countdown</td><td>WebSockets · polling</td></tr>
+    <tr><th>Dev server saved to SQLite on a volume</th><td>start-dev is in-memory; this survives restarts</td><td>Full cluster on Postgres</td></tr>
    </tbody>
   </table></div>
  </div>
