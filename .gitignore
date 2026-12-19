@@ -7,5 +7,7 @@ web/dist/
 .claude/settings.local.json
 e2e/node_modules/
 e2e/test-results/
+e2e/test-results-j5/
 e2e/playwright-report/
 web/tsconfig.tsbuildinfo
+e2e/test-results-runner/

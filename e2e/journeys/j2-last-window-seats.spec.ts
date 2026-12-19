@@ -5,7 +5,7 @@ import { busyFlight, freeWindowSeats } from "./helpers";
 // Short holds so the two window seats free up again soon after the test.
 const HOLD = 30;
 
-test("J2 · Two travellers race for the last window seats on a busy flight", async ({ open, request }) => {
+test("J2 · Two travellers race for the last window seats", { annotation: { type: "checks", description: "Two windows on an almost full flight click the same window seat at the same moment. One gets it; the other sees “just taken” live and takes the last window seat." } }, async ({ open, request }) => {
   const flight = await busyFlight(request);
   await test.step("Busy flight is seeded (idempotent)", async () => { await seedFlights([flight]); });
   await expect.poll(() => freeWindowSeats(request, flight.id), { timeout: (HOLD + 15) * 1000, message: "two window seats free" }).toHaveLength(2);

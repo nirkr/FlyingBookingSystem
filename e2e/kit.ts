@@ -1,4 +1,4 @@
-import { test as base, expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
 
 export { expect };
 
@@ -50,8 +50,8 @@ export class Traveller {
   orderId: string | null = null;
   private steps = 0;
 
-  // title is the full test title, e.g. "R-06 · Timer refresh on seat change (15 min → 8 s): changing seats restarts the hold".
-  constructor(readonly page: Page, readonly name: string, private readonly title: string) {
+  // title and checks come from the test: its name and its "checks" annotation (what it proves, in plain words).
+  constructor(readonly page: Page, readonly name: string, private readonly title: string, private readonly checks = "") {
     page.on("response", async (res) => {
       if (res.request().method() === "POST" && res.url().endsWith("/api/orders") && res.ok()) {
         this.orderId = (await res.json()).orderId;
@@ -71,7 +71,6 @@ export class Traveller {
 
   // banner: a small card at the bottom left with the test, what it checks, and the action now running.
   async banner(text: string) {
-    const [, head = this.title, goal = ""] = this.title.match(/^(.+?)(?::\s+(.*))?$/) ?? [];
     const who = `${this.name} · step ${++this.steps}`;
     await this.page.evaluate(([head, goal, who, text]) => {
       // A closed shadow root keeps the banner out of Playwright's text and role queries.
@@ -82,12 +81,20 @@ export class Traveller {
         document.body.appendChild(host);
         w.__e2eBanner = host.attachShadow({ mode: "closed" });
       }
-      w.__e2eBanner.innerHTML = `<div style="width:min(420px,calc(100vw - 24px));background:rgba(15,23,42,.92);color:#fff;font:13px/1.35 system-ui,sans-serif;padding:9px 12px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.3);border-left:4px solid #f59e0b">`
-        + `<div class="h" style="font-weight:700"></div><div class="g" style="opacity:.7;margin-top:1px"></div>`
-        + `<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.15)"><span class="w" style="color:#fbbf24;font-size:12px;font-weight:600"></span><div class="a" style="font-weight:600;font-size:14px"></div></div></div>`;
-      const set = (c: string, t: string) => { const el = w.__e2eBanner!.querySelector(`.${c}`) as HTMLElement; el.textContent = t; el.style.display = t ? "" : "none"; };
-      set("h", head); set("g", goal ? `Checks: ${goal}` : ""); set("w", who); set("a", text);
-    }, [head, goal, who, text] as const);
+      const root = w.__e2eBanner;
+      if (!root.childElementCount) root.innerHTML = `<style>
+        .c{width:min(380px,calc(100vw - 24px));background:rgba(15,23,42,.93);color:#fff;font:13px/1.4 system-ui,sans-serif;padding:10px 13px;border-radius:9px;box-shadow:0 4px 16px rgba(0,0,0,.3);border-left:4px solid #f59e0b;animation:up .35s ease-out}
+        .h{font-weight:700}.g{opacity:.72;margin-top:2px}.g:empty{display:none}
+        .n{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.15)}
+        .w{color:#fbbf24;font-size:12px;font-weight:600}.a{font-weight:600;font-size:14px;animation:in .35s ease-out}
+        @keyframes up{from{opacity:0;transform:translateY(10px)}}@keyframes in{from{opacity:0;transform:translateX(-8px)}}
+        </style><div class="c"><div class="h"></div><div class="g"></div><div class="n"><div class="w"></div><div class="a"></div></div></div>`;
+      const set = (c: string, t: string) => { root.querySelector(`.${c}`)!.textContent = t; };
+      set("h", head); set("g", goal); set("w", who);
+      // Replace the action node so its slide-in plays on every step.
+      const a = root.querySelector(".a")!, fresh = a.cloneNode() as HTMLElement;
+      fresh.textContent = text; a.replaceWith(fresh);
+    }, [this.title, this.checks, who, text] as const);
   }
 
   // shortHold rewrites the UI's POST /api/orders to ask for a short hold (API minimum is 5 s).
@@ -171,9 +178,19 @@ export class Traveller {
 
   async pay(code: string) {
     await this.step(`Pay with code ${code}`, async () => {
-      await this.codeInput().fill(code);
+      if (demo) await this.codeInput().pressSequentially(code, { delay: 90 });
+      else await this.codeInput().fill(code);
       await this.payButton().click();
     });
+  }
+
+  // bookToPayment: search, pick one seat, hold it, open the trace panel and reach the payment step.
+  async bookToPayment(flight: Flight, seat: string) {
+    await this.selectFlight(flight);
+    await this.pickSeats([seat]);
+    await this.holdAndContinue();
+    await this.step("Open the admin trace panel", () => this.showTrace());
+    await this.toPayment();
   }
 
   // showTrace turns on the admin trace panel (Lab's "trace" flag) and expands it; needs an order.
@@ -217,12 +234,87 @@ async function placeWindow(page: Page, slot: Slot) {
   await cdp.send("Browser.setWindowBounds", { windowId, bounds: { left, top: 0, width, height: screenH, windowState: "normal" } });
 }
 
-async function openTraveller(browser: Browser, title: string, name: string, slot: Slot) {
-  const context = await browser.newContext();
+// Demo mode only: a visible cursor that reaches each target before the action happens.
+// glideTo moves the real mouse to the element's centre and waits for the overlay to arrive; then the action runs.
+const GLIDE_MS = 380;
+
+async function glideTo(loc: Locator) {
+  try {
+    await loc.scrollIntoViewIfNeeded({ timeout: 5_000 });
+    const b = await loc.boundingBox({ timeout: 5_000 });
+    if (!b) return;
+    await loc.page().mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await loc.evaluate((el) => el.dispatchEvent(new CustomEvent("e2e-target", { bubbles: true, composed: true })));
+    await loc.page().waitForTimeout(GLIDE_MS);
+  } catch {
+    // Not there yet: the action itself waits for it and reports any failure.
+  }
+}
+
+// glideBeforeActions wraps Locator's actions once, so every click, fill, type and select glides first.
+let glidePatched = false;
+function glideBeforeActions(page: Page) {
+  if (glidePatched) return;
+  glidePatched = true;
+  const proto = Object.getPrototypeOf(page.locator("body")) as Record<string, (...args: unknown[]) => Promise<unknown>>;
+  for (const name of ["click", "dblclick", "fill", "pressSequentially", "selectOption", "check", "uncheck"]) {
+    const act = proto[name];
+    proto[name] = async function (this: Locator, ...args: unknown[]) {
+      await glideTo(this);
+      return act.apply(this, args);
+    };
+  }
+}
+
+// demoCursor (runs in the page): draws the cursor at the real mouse position, a ripple on press,
+// and a highlight around the element the next action targets. A closed shadow root keeps it out of queries.
+function demoCursor() {
+  addEventListener("DOMContentLoaded", () => {
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483646";
+    document.documentElement.appendChild(host);
+    const root = host.attachShadow({ mode: "closed" });
+    root.innerHTML = `<style>
+      .p{position:fixed;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:rgba(245,158,11,.35);border:2px solid #f59e0b;opacity:0;transition:transform .32s cubic-bezier(.22,.8,.3,1),opacity .2s}
+      .r{position:fixed;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid #f59e0b;animation:r .38s ease-out forwards}
+      .b{position:fixed;border:2px solid #f59e0b;border-radius:6px;box-shadow:0 0 0 4px rgba(245,158,11,.25);animation:f 1.1s ease-out forwards}
+      @keyframes r{to{transform:scale(3.2);opacity:0}}@keyframes f{0%{opacity:0}15%{opacity:1}70%{opacity:1}100%{opacity:0}}@keyframes o{to{opacity:0}}
+      </style><div class="p"></div>`;
+    const dot = root.querySelector(".p") as HTMLElement;
+    const add = (cls: string, css: string) => { const el = document.createElement("div"); el.className = cls; el.style.cssText = css; root.appendChild(el); setTimeout(() => el.remove(), 1200); };
+    const boxes = () => root.querySelectorAll<HTMLElement>(".b");
+    // The dot shows while it moves and clicks, then fades, so it never rests on a spot the page has since changed.
+    let idle = 0;
+    const fadeSoon = (ms: number) => { clearTimeout(idle); idle = window.setTimeout(() => { dot.style.opacity = "0"; }, ms); };
+    addEventListener("mousemove", (e) => {
+      dot.style.opacity = "1";
+      dot.style.transform = `translate(${e.clientX}px,${e.clientY}px)`;
+      fadeSoon(1200);
+    }, true);
+    addEventListener("mousedown", (e) => {
+      add("r", `left:${e.clientX}px;top:${e.clientY}px`);
+      boxes().forEach((b) => { b.style.animation = "o .3s ease-out forwards"; });
+      fadeSoon(450);
+    }, true);
+    // Content scrolled under the overlay: drop what would now point at the wrong place.
+    addEventListener("scroll", () => { dot.style.opacity = "0"; boxes().forEach((b) => b.remove()); }, { capture: true, passive: true });
+    addEventListener("e2e-target", (e) => {
+      const b = (e.target as Element).getBoundingClientRect();
+      add("b", `left:${b.left - 4}px;top:${b.top - 4}px;width:${b.width + 8}px;height:${b.height + 8}px`);
+    }, true);
+  });
+}
+
+async function openTraveller(browser: Browser, title: string, checks: string, name: string, slot: Slot) {
+  // E2E_VIDEO_DIR=path records each window to a .webm (any mode).
+  const dir = process.env.E2E_VIDEO_DIR;
+  const context = await browser.newContext(dir ? { recordVideo: { dir, size: { width: 1280, height: 800 } } } : {});
+  if (demo) await context.addInitScript(demoCursor);
   const page = await context.newPage();
+  if (demo) glideBeforeActions(page);
   if (demo) await placeWindow(page, slot);
   await page.goto("/");
-  const t = new Traveller(page, name, title);
+  const t = new Traveller(page, name, title, checks);
   await t.banner("Opens the booking app");
   return t;
 }
@@ -232,7 +324,8 @@ export const test = base.extend<{ open: Open }>({
   open: async ({ browser }, use, info) => {
     const opened: Traveller[] = [];
     await use(async (name, slot = "full") => {
-      const t = await openTraveller(browser, info.title, name, slot);
+      const checks = info.annotations.find((a) => a.type === "checks")?.description ?? "";
+      const t = await openTraveller(browser, info.title, checks, name, slot);
       opened.push(t);
       return t;
     });

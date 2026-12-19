@@ -1,4 +1,4 @@
-.PHONY: test unit workflow vet temporal worker server web dev up down api e2e e2e-headed demo seed journeys check video rules
+.PHONY: test unit workflow vet temporal worker server web dev up down api e2e e2e-headed e2e-rules e2e-rules-headed e2e-journeys e2e-journeys-headed demo seed journeys check video rules runner
 
 # Unit + workflow layers.
 test:
@@ -46,23 +46,36 @@ down:
 api:
 	e2e/api.sh
 
-# E2E layer: Playwright rules + journeys, headless (stack running); plan in e2e/PLAN.md.
+# E2E layer (stack running): Playwright rules + journeys, J5 last; plan in e2e/PLAN.md.
 e2e:
-	cd e2e && npm install --silent && npx playwright test
+	e2e/run.sh all
 
-# E2E layer in a visible browser, slowed down, one test at a time (rules, then journeys).
+# Same, in a visible browser, slowed down, one test at a time.
 e2e-headed:
-	cd e2e && npm install --silent && npm run demo
+	e2e/run.sh all --headed
 
+# One group only: spec rules R-01..R-07, or journeys J1..J5.
+e2e-rules:
+	e2e/run.sh rules
+
+e2e-rules-headed:
+	e2e/run.sh rules --headed
+
+e2e-journeys:
+	e2e/run.sh journeys
+
+e2e-journeys-headed:
+	e2e/run.sh journeys --headed
+
+# Old names.
 demo: e2e-headed
+rules: e2e-rules-headed
+journeys: e2e-journeys-headed
 
 # Books a realistic share of seats on the next 7 days' TLV flights via the API; safe to rerun.
 seed:
 	cd e2e && npm install --silent && npm run seed
 
-# Headed, slowed-down traveller stories (seed first).
-journeys:
-	cd e2e && npm install --silent && npm run journeys
 
 # Build the stack and run every test layer (unit, workflow, api, e2e); see test.sh flags.
 check:
@@ -72,6 +85,7 @@ check:
 video:
 	node e2e/video/record.mts
 
-# Spec business rules R-01..R-08 in a visible browser; holds shortened to seconds.
-rules:
-	cd e2e && npm install --silent && npm run rules
+
+# Local runner for the Lab's "Browser tests" card: headed Playwright on this machine (127.0.0.1:9323).
+runner:
+	cd e2e && npm install --silent && node runner.mts

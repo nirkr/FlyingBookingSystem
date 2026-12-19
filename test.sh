@@ -6,11 +6,11 @@ cd "$(dirname "$0")"
 
 BASE=${BASE:-http://localhost:8080}
 build=1
-pw_args=()
+headed=
 for arg in "$@"; do
   case "$arg" in
     --no-build) build=0 ;;
-    --headed) pw_args+=(--headed) ;;
+    --headed) headed=--headed ;;
     -h|--help) sed -n '2,3p' "$0"; exit 0 ;;
     *) echo "unknown flag: $arg" >&2; exit 2 ;;
   esac
@@ -55,7 +55,7 @@ wait_ready() {
 
 e2e_deps() { [[ -d e2e/node_modules/@playwright/test ]] || (cd e2e && npm ci); }
 
-browser_tests() { (cd e2e && BASE_URL=$BASE npx playwright test ${pw_args[@]+"${pw_args[@]}"}); }
+browser_tests() { BASE_URL=$BASE bash e2e/run.sh all $headed; }
 
 stage "docker running" docker_up || exit 1
 stage "compose up" compose_up || exit 1

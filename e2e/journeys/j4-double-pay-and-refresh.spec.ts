@@ -1,6 +1,6 @@
 import { expect, freeSeats, orderState, randomFlight, test } from "../kit";
 
-test("J4 · Double pay and refresh are safe: one charge, booking survives", async ({ open, request }) => {
+test("J4 · Double Pay and page refresh are safe", { annotation: { type: "checks", description: "Alice double-clicks Pay and a second tab pays too: only one payment is accepted, so one charge. After a page refresh the seat is still booked." } }, async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice");
@@ -16,6 +16,8 @@ test("J4 · Double pay and refresh are safe: one charge, booking survives", asyn
     await alice.payButton().dblclick();
   });
   await alice.step("A second Pay from another tab is rejected (409)", async () => {
+    // Wait for the browser's Pay to land first; under load the API call could otherwise overtake it.
+    await expect.poll(() => pays.includes(202), { timeout: 10_000 }).toBe(true);
     const res = await request.post(`/api/orders/${alice.orderId}/pay`, { data: { code: "12345" } });
     expect(res.status()).toBe(409);
   });

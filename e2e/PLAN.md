@@ -7,11 +7,11 @@ Each behaviour is tested once, at the lowest layer that can prove it. The browse
 | Unit | `server/internal/{booking,activities,api,seed}` | `make unit`, no stack | 7 tables |
 | Workflow | `server/internal/workflows` (time-skipping) + `testdata` (replay) | `make workflow`, minutes run in ms | 2 tables, ~25 cases; 2 recorded histories |
 | API | `e2e/api.sh` | `make api`, stack running, ~5 s | 7 curl checks |
-| E2E | `e2e/rules`, `e2e/journeys` | `make e2e`, stack running, seeded | R-01…R-08, J1…J5 |
+| E2E | `e2e/rules`, `e2e/journeys` | `make e2e`, stack running, seeded | R-01…R-07, J1…J5 |
 
 ## E2E: spec rules
 
-One test per business rule. Browser tests open the admin trace panel, so each attempt and timer is on screen. R-01, R-04 and R-07 call the API only. Codes: `00000` waits 1 s then always declines; `99999` hangs until the 3 s attempt timeout.
+One test per business rule; real-time status is proven inside J1. Browser tests open the admin trace panel, so each attempt and timer is on screen. R-01, R-04 and R-07 call the API only. Codes: `00000` waits 1 s then always declines; `99999` hangs until the 3 s attempt timeout.
 
 | ID | Rule | How | Expected |
 |---|---|---|---|
@@ -22,7 +22,6 @@ One test per business rule. Browser tests open the admin trace panel, so each at
 | R-05 | Hold auto-release | Browser, 6 s hold; Bob watches | `EXPIRED`; seat frees live on Bob's map; Bob holds it |
 | R-06 | Timer refresh | Browser, 8 s hold; change seat halfway | Still held past the first deadline; `EXPIRED` at the new one |
 | R-07 | Seat inventory | API: 12 orders race one seat | One 200, 11 × 409; seat held by the winner |
-| R-08 | Real-time status | Browser, pay `12345` | Countdown ticks; PAYING, then the final status over SSE, no reload |
 
 ## E2E: journeys
 
@@ -30,7 +29,7 @@ Stories that cross rules or need a real UI. They run on seeded flights (`make se
 
 | ID | Story | Proves |
 |---|---|---|
-| J1 | Family of 3 books seats side by side | Happy path: countdown ~15:00, total = 3 × fare, confirmation code, seats `BOOKED` |
+| J1 | Family of 3 books seats side by side | Happy path: countdown ~15:00, total = 3 × fare, confirmation code, seats `BOOKED`; also the real-time status rule: countdown ticks, PAYING, booking over SSE with no reload |
 | J2 | Two travellers race for the last window seats | The loser sees "just taken" live and recovers with another seat |
 | J3 | Start over with seats held | Keep my seats / Release: `CANCELLED`, seat frees at once on another window |
 | J4 | Double-click Pay, a second Pay, then reload | One charge (one 202, then 409); booking survives a reload |
@@ -52,16 +51,19 @@ Short holds: Playwright `page.route` adds `holdSeconds` to the UI's `POST /api/o
 
 ## Run
 
-| Command | Mode |
+| Command | Runs |
 |---|---|
 | `./test.sh` / `make check` | All four layers, headless |
-| `npm test` / `make e2e` | Rules and journeys, headless, 4 workers |
-| `make rules` | Rules, headed, slowed down, banner per step |
-| `make journeys` | Journeys, headed, slowed down |
-| `make e2e-headed` | Rules then journeys, headed, slowed down |
-| `npm run rules -- -g R-03` | One test |
-| `npm run outage` | J5; stops the shared worker, so run it alone |
+| `make e2e` | Rules and journeys, headless, 4 workers; then J5 alone |
+| `make e2e-headed` | Same, in a visible browser, slowed down, one test at a time |
+| `make e2e-rules` / `make e2e-rules-headed` | Rules R-01…R-07 only |
+| `make e2e-journeys` / `make e2e-journeys-headed` | Journeys J1…J5 only, J5 last |
+| `npx playwright test -g "R-03 ·"` | One test (from `e2e/`) |
 | `npm run report` | HTML report with steps, screenshots, Temporal links |
+
+J5 stops the shared worker container, so `e2e/run.sh` runs it after the others, on its own.
+
+In the visible browser a card at the bottom left shows the test, what it checks, and the current action; a cursor glides to each click.
 
 Env: `BASE_URL` (`http://localhost:8080`), `SLOWMO` (400), `DEMO_PAUSE_MS` (800), `PW_CHANNEL=chromium`.
 

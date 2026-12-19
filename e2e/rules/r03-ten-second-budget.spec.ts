@@ -1,16 +1,12 @@
 import { demo, expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../kit";
 import { traceTexts } from "./api";
 
-test("R-03 · 10-second timeout: 99999 hangs, each attempt cut at 3 s, gives up at 10 s → PAYMENT_FAILED", async ({ open, request }) => {
+test("R-03 · Payment gives up after 10 seconds", { annotation: { type: "checks", description: "Code 99999 makes the gateway hang. Each attempt is cut at 3 s; after about 10 s in total the order is PAYMENT_FAILED and the seat is freed." } }, async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice");
 
-  await alice.selectFlight(flight);
-  await alice.pickSeats([seat]);
-  await alice.holdAndContinue();
-  await alice.step("Open the admin trace panel", () => alice.showTrace());
-  await alice.toPayment();
+  await alice.bookToPayment(flight, seat);
   const t0 = Date.now();
   await alice.pay("99999");
   await alice.step("Gateway hangs; hold paused while paying", () =>

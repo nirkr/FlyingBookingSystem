@@ -4,7 +4,7 @@ import { traceTexts } from "./api";
 // 15 min in the spec; the API accepts holdSeconds (min 5), injected into the UI's POST /api/orders.
 const HOLD = demo ? 10 : 6;
 
-test(`R-05 · Seat hold auto-release (15 min → ${HOLD} s): EXPIRED, seat AVAILABLE, frees live on another window`, async ({ open, request }) => {
+test(`R-05 · Held seat is released when the hold expires (15 min → ${HOLD} s)`, { annotation: { type: "checks", description: "Alice holds a seat and does nothing. When the shortened hold runs out the order is EXPIRED, and Bob, in a second window, sees the seat free up live and takes it." } }, async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice", "left");

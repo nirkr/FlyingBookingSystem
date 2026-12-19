@@ -1,7 +1,7 @@
 import { expect, freeSeats, orderState, seatStatus, test } from "../kit";
 import { seededFlight } from "./helpers";
 
-test("J3 · Start over with seats held releases them at once", async ({ open, request }) => {
+test("J3 · Start over releases held seats at once", { annotation: { type: "checks", description: "Alice holds a seat, then chooses Start over. The order is CANCELLED and Bob, in another window, sees the seat free up immediately, with no 15-minute wait." } }, async ({ open, request }) => {
   const flight = await seededFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice", "left");

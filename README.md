@@ -67,7 +67,7 @@ Four layers. Unit and workflow need only Go; api and e2e need the stack running.
 | Unit | `make unit` | Seat rules, payment code check, idempotent charge, search, HTTP helpers |
 | Workflow | `make workflow` | `OrderWorkflow` / `FlightWorkflow` on Temporal's time-skipping test env: 15-min expiry and reset, timer frozen while paying, 3 attempts, double pay, cancel; replay of recorded histories (no breaking changes) |
 | API | `make api` (`e2e/api.sh`) | One booking and one cancel through nginx, server and Temporal; SSE |
-| E2E | `make e2e` · visible browser: `make e2e-headed` | Playwright on the live stack: spec rules R-01…R-08 (holds shortened to seconds) and journeys J1…J5 (happy path, live race, start over, double pay + reload, worker outage) |
+| E2E | `make e2e` · visible browser: `make e2e-headed` | Playwright on the live stack: spec rules R-01…R-07 (holds shortened to seconds) and journeys J1…J5 (happy path with live status, live race, start over, double pay + reload, worker outage) |
 
 `make test` runs unit + workflow. Lab: http://localhost:8080/#lab runs each scenario live, linked to its Temporal history. Plan and coverage: [e2e/PLAN.md](e2e/PLAN.md).
 
@@ -90,11 +90,13 @@ Needs Go 1.27+, Node 22+, `jq` and Google Chrome on the host. Playwright report:
 
 ```bash
 docker compose up -d --build   # start the stack (skip if already up)
-make e2e                       # all Playwright tests (rules + journeys), headless
-make e2e-headed                # same tests in a visible browser, slowed down
+make e2e                       # all e2e tests, headless
+make e2e-headed                # same, in a visible browser, slowed down
+make e2e-rules                 # spec rules R-01…R-07 only   (add -headed to watch)
+make e2e-journeys              # journeys J1…J5 only         (add -headed to watch)
 ```
 
-One group only, visible: `make rules` (R-01…R-08) or `make journeys` (J1…J5). Needs Node 22+ and Google Chrome.
+In the visible browser a card at the bottom left shows the test, what it checks and the current action. J5 stops the worker container, so it always runs last, on its own. Needs Node 22+ and Google Chrome.
 
 ## API
 

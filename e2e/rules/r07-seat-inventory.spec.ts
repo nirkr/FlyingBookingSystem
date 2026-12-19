@@ -3,7 +3,7 @@ import { holdSeats, newOrder } from "./api";
 
 const RACERS = 12;
 
-test(`R-07 · Seat inventory: ${RACERS} parallel orders race for one seat, exactly one wins`, async ({ request }) => {
+test(`R-07 · No double booking: ${RACERS} orders race for one seat`, { annotation: { type: "checks", description: "API only, no browser. 12 orders try to hold the same seat at the same moment. Exactly one gets it; the other 11 get 409." } }, async ({ request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const orders = await Promise.all(Array.from({ length: RACERS }, () => newOrder(request, flight.id)));

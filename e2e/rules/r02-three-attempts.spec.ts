@@ -1,16 +1,12 @@
 import { expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../kit";
 import { traceTexts } from "./api";
 
-test("R-02 · 3 retry attempts: 00000 is declined 3 times → PAYMENT_FAILED, seat released", async ({ open, request }) => {
+test("R-02 · Payment retries 3 times", { annotation: { type: "checks", description: "Code 00000 is always declined. The trace must show attempts 1, 2 and 3 declined, then PAYMENT_FAILED, and the seat back to AVAILABLE." } }, async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice");
 
-  await alice.selectFlight(flight);
-  await alice.pickSeats([seat]);
-  await alice.holdAndContinue();
-  await alice.step("Open the admin trace panel", () => alice.showTrace());
-  await alice.toPayment();
+  await alice.bookToPayment(flight, seat);
   await alice.pay("00000");
 
   const lines = alice.traceLines();
