@@ -164,7 +164,6 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
 .matrix.slim{min-width:0}
 .matrix.one th,.matrix.one td{white-space:nowrap}
 .matrix .alt{background:var(--wash);color:var(--soft);border-left:1px solid var(--line2)}
-.matrix td.alt::before{content:"✕ ";color:var(--mag);font-weight:700}
 .matrix td.m{font-family:var(--mono);font-size:12.5px}
 .matrix td.v{font-weight:600;white-space:nowrap}
 .matrix tr.grp td{background:var(--sea);color:var(--accent);font-weight:650;font-size:11.5px;letter-spacing:.06em;padding-block:7px}
@@ -298,7 +297,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
   <h2><span class="no">2</span>Design decisions</h2>
   <p class="muted">The choices a reviewer is most likely to question. All of them: <code>docs/DECISIONS.md</code>.</p>
   <div class="scroll" style="margin-top:16px"><table class="matrix one">
-   <thead><tr><th>Decision</th><th>Why</th><th class="alt">Rejected alternative</th></tr></thead>
+   <thead><tr><th>Decision</th><th>Why</th><th class="alt">Alternative</th></tr></thead>
    <tbody>
     <tr><th>One workflow per flight owns its seats</th><td>Its Updates run one at a time, so no double booking</td><td class="alt">Row locks in a DB · Redis locks</td></tr>
     <tr><th>Changing seats is one swap</th><td>Old seats freed, new ones held in one step; clock restarts</td><td class="alt">Free old, then hold new (may end with none)</td></tr>
