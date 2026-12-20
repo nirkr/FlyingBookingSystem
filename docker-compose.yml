@@ -45,6 +45,8 @@ services:
     build: ./web
     ports: ["8080:8080"]
     depends_on: [server]
+    # The design doc, served at /design.html so the repo alone is enough to read it.
+    volumes: ["./docs/design.html:/usr/share/nginx/html/design.html:ro"]
     deploy:
       resources:
         limits: { cpus: "0.25", memory: 64M }

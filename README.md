@@ -8,7 +8,7 @@ Seat booking for flights. Users hold seats for 15 minutes (each seat change rest
 |---|---|---|
 | 1. Run the app | `docker compose up --build` | Open http://localhost:8080 and book a flight |
 | 2. Run all tests | `./test.sh` | PASS/FAIL per layer, ~1.5 min warm |
-| 3. Read the design | [docs/design.html](docs/design.html) | Decisions, architecture, timers, tests |
+| 3. Read the design | Open http://localhost:8080/design.html (or open [docs/design.html](docs/design.html) from the clone in a browser) | Decisions, architecture, timers, tests |
 
 Also: [docs/DECISIONS.md](docs/DECISIONS.md) (every decision and why).
 
