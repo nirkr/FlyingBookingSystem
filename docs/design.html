@@ -113,6 +113,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .arrow::after{content:"";position:absolute;top:-4px;border:5px solid transparent}
 .arrow.r::after{right:-2px;border-left:8px solid currentColor;border-right:0}
 .arrow.l::after{left:-2px;border-right:8px solid currentColor;border-left:0}
+.via{position:absolute;top:19px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:currentColor}
+.srow.now .lbl{animation:fade .35s ease-out both}
+@keyframes fade{from{opacity:0}}
 .self{position:absolute;top:12px;width:20px;height:16px;border:2px solid currentColor;border-left:0;border-radius:0 9px 9px 0}
 .lbl{position:absolute;top:3px;font-size:12px;white-space:nowrap;transform:translateX(-50%);background:var(--card);padding:0 4px;line-height:1.3}
 .srow{color:var(--line2)}
@@ -421,6 +424,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     <tr><td class="m">GET /api/orders/{id}/trace</td><td>Admin trace panel</td><td>Read workflow history</td><td>Closes when the workflow ends</td></tr>
    </tbody>
   </table></div>
+  <p class="callout"><b>REST vs SSE:</b> same Query. REST reads once. The 500 ms stream catches changes this browser didn't make (other users' seats, timer, payment result) within ~0.5 s, with no reload.</p>
 
   <h3>3.4 Persistence</h3>
   <p class="muted">Only events are on disk. Everything else is rebuilt from them.</p>
@@ -666,14 +670,17 @@ document.getElementById("orderRows").innerHTML = rowsHtml(orderRows);
 document.getElementById("flightRows").innerHTML = rowsHtml(flightRows);
 
 // Lanes: 0 Browser, 1 Server, 2 OrderWorkflow, 3 FlightWorkflow
-const L = (from,to,label,say,o,f,st) => ({from,to,label,say,o:o||[],f:f||[],st:st||{}});
+// A two-part label is a call that passes through the Server lane: browser ↔ server is HTTP/SSE, server ↔ workflow is Temporal.
+const L = (from,to,label,say,o,f,st) => Array.isArray(label)
+ ? {from,to,via:1,hops:label,label:label.join(" → "),say,o:o||[],f:f||[],st:st||{}}
+ : {from,to,label,say,o:o||[],f:f||[],st:st||{}};
 const start = [
- L(0,2,"POST /api/orders → start","The server starts OrderWorkflow (and the flight's workflow, if not running). Temporal saves the input; the 15-min clock starts.",["WorkflowExecutionStarted {fare 298, hold 15m}","TimerStarted 15m"],[],{status:"CREATED",expiresAt:"10:14:00","seat 7C":"AVAILABLE"}),
- L(0,2,"PUT seats [7C] → Update UpdateSeats","Validator: order open, seats not empty. A rejected Update writes nothing.",["UpdateAccepted UpdateSeats [7C]"],[],{}),
+ L(0,2,["POST /api/orders","start workflow"],"The server starts OrderWorkflow (and the flight's workflow, if not running). Temporal saves the input; the 15-min clock starts.",["WorkflowExecutionStarted {fare 298, hold 15m}","TimerStarted 15m"],[],{status:"CREATED",expiresAt:"10:14:00","seat 7C":"AVAILABLE"}),
+ L(0,2,["PUT /seats [7C]","Update UpdateSeats"],"Validator: order open, seats not empty. A rejected Update writes nothing.",["UpdateAccepted UpdateSeats [7C]"],[],{}),
  L(2,3,"ReplaceHold · via activity","A workflow can't update another one, so an activity sends the Update. The flight checks every seat and claims them in one step.",["ActivityTaskCompleted FlightReplaceHold"],["UpdateAccepted ReplaceHold [7C]","UpdateCompleted"],{"seat 7C":"HELD · until 10:17"}),
- L(2,0,"SSE: SEATS_HELD v1","The order resets its clock and bumps its version. The server's 500 ms query sees v1 and pushes it; the browser counts down from expiresAt.",["UpdateCompleted","TimerStarted 15m (new)"],[],{status:"SEATS_HELD",seats:"[7C]",expiresAt:"10:15:00",version:"1"})
+ L(2,0,["Query: v1","SSE: SEATS_HELD"],"The order resets its clock and bumps its version. The server's 500 ms query sees v1 and pushes it; the browser counts down from expiresAt.",["UpdateCompleted","TimerStarted 15m (new)"],[],{status:"SEATS_HELD",seats:"[7C]",expiresAt:"10:15:00",version:"1"})
 ];
-const pay = code => L(0,2,`POST pay ${code} → Update Pay`,"Validator: 5 digits and SEATS_HELD. The handler freezes the clock; the server answers 202 at once.",["UpdateAccepted Pay","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"});
+const pay = code => L(0,2,[`POST /pay ${code}`,"Update Pay"],"Validator: 5 digits and SEATS_HELD. The handler freezes the clock; the server answers 202 at once.",["UpdateAccepted Pay","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"});
 const pin = L(2,3,"ReplaceHold · pin","Before any money moves, the hold loses its deadline, so the flight's sweep can't free it mid-payment.",["ActivityTaskCompleted FlightReplaceHold (pin)"],["UpdateAccepted ReplaceHold {no deadline}","UpdateCompleted"],{"seat 7C":"HELD · pinned"});
 const confirm = L(2,3,"ConfirmSeats · via activity","7C goes HELD → BOOKED.",["ActivityTaskCompleted FlightConfirmSeats"],["UpdateAccepted ConfirmSeats","UpdateCompleted"],{"seat 7C":"BOOKED"});
 const release = L(2,3,"ReleaseSeats · via activity","Only this order's seats change. 7C is free again; nothing was charged.",["ActivityTaskCompleted FlightReleaseSeats"],["UpdateAccepted ReleaseSeats","UpdateCompleted"],{"seat 7C":"AVAILABLE"});
@@ -681,16 +688,16 @@ const scenarios = {
  "Happy path": [...start, pay("12345"), pin,
   L(2,2,"ValidatePaymentCode → ChargeUser","Two activities. Temporal retries the code check inside 10 s; only the outcome is written. The charge result is saved, so a replay never charges again.",["ActivityTaskCompleted ValidatePaymentCode (attempt 1)","ActivityTaskCompleted ChargeUser → FB-5EB4D8F1"],[],{}),
   confirm,
-  L(2,0,"SSE: CONFIRMED · close","SendConfirmation runs and the workflow completes. The server pushes the final state and closes the stream.",["ActivityTaskCompleted SendConfirmation","WorkflowExecutionCompleted {CONFIRMED}"],[],{status:"CONFIRMED",code:"FB-5EB4D8F1",version:"3"})
+  L(2,0,["completed","SSE: CONFIRMED · close"],"SendConfirmation runs and the workflow completes. The server pushes the final state and closes the stream.",["ActivityTaskCompleted SendConfirmation","WorkflowExecutionCompleted {CONFIRMED}"],[],{status:"CONFIRMED",code:"FB-5EB4D8F1",version:"3"})
  ],
  "Seat race": [
-  L(0,2,"Alice + Bob: PUT seats [7C]","Same moment. Each order is its own workflow, so both Updates are accepted by their orders.",["UpdateAccepted UpdateSeats [7C] (each order)"],[],{}),
+  L(0,2,["Alice + Bob: PUT /seats","Update ×2"],"Same moment. Each order is its own workflow, so both Updates are accepted by their orders.",["UpdateAccepted UpdateSeats [7C] (each order)"],[],{}),
   L(2,3,"ReplaceHold · Alice first","One flight runs its Updates one at a time. Alice's validator passes; 7C is hers.",[],["UpdateAccepted ReplaceHold alice","UpdateCompleted"],{"seat 7C":"HELD · alice"}),
   L(3,2,"ReplaceHold · Bob rejected","Bob's validator sees 7C held. A rejected Update writes nothing on the flight. A business error, so no retry.",["ActivityTaskFailed SeatsTaken [7C] (Bob)"],[],{"Bob's order":"CREATED"}),
-  L(2,0,"Bob: 409 seats taken","Bob picks again. Alice sees her countdown.",[],[],{})
+  L(2,0,["SeatsTaken","Bob: 409"],"Bob picks again. Alice sees her countdown.",[],[],{})
  ],
  "Double pay": [...start,
-  L(0,2,"POST pay ×2 → Update Pay ×2","Run one at a time. The first sets PAYING; the second's validator sees PAYING and returns 409. Nothing is written for it.",["UpdateAccepted Pay (first only)","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
+  L(0,2,["POST /pay ×2","Update Pay ×2"],"Run one at a time. The first sets PAYING; the second's validator sees PAYING and returns 409. Nothing is written for it.",["UpdateAccepted Pay (first only)","UpdateCompleted"],[],{status:"PAYING",expiresAt:"(frozen)",version:"2"}),
   pin,
   L(2,2,"ValidatePaymentCode → ChargeUser","One payment runs. ChargeUser is keyed by the order ID, so even a retry can't charge twice.",["ActivityTaskCompleted ValidatePaymentCode","ActivityTaskCompleted ChargeUser → FB-5EB4D8F1"],[],{}),
   {...confirm, label:"ConfirmSeats → CONFIRMED", o:[...confirm.o,"WorkflowExecutionCompleted {CONFIRMED}"], st:{...confirm.st,status:"CONFIRMED",version:"3"}}
@@ -698,12 +705,12 @@ const scenarios = {
  "Hold expires": [...start,
   L(2,2,"TimerFired (15 min)","Nobody paid. Temporal fires the saved timer, even if every worker restarted in between.",["TimerFired"],[],{status:"EXPIRED",expiresAt:"",version:"2"}),
   release,
-  L(2,0,"SSE: EXPIRED · close","The workflow completes; the browser shows the expired screen.",["WorkflowExecutionCompleted {EXPIRED}"],[],{})
+  L(2,0,["completed","SSE: EXPIRED · close"],"The workflow completes; the browser shows the expired screen.",["WorkflowExecutionCompleted {EXPIRED}"],[],{})
  ],
  "Declined (00000)": [...start, pay("00000"), pin,
   L(2,2,"ValidatePaymentCode ×3","Declined, 500 ms, declined, 500 ms, declined. Temporal ran the retries; history keeps one failure with attempt 3.",["ActivityTaskFailed ValidatePaymentCode (attempt 3)"],[],{status:"PAYMENT_FAILED",version:"3"}),
   release,
-  L(2,0,"SSE: PAYMENT_FAILED · close","The browser shows the reason from failureReason.",["WorkflowExecutionCompleted {PAYMENT_FAILED}"],[],{})
+  L(2,0,["completed","SSE: PAYMENT_FAILED"],"The browser shows the reason from failureReason.",["WorkflowExecutionCompleted {PAYMENT_FAILED}"],[],{})
  ],
  "Worker crash": [...start, pay("12345"), pin,
   L(2,2,"worker dies mid-attempt","ValidatePaymentCode attempt 1 was running. Memory is gone: no order or seat state in any process. Every event is still in temporal.db.",["ActivityTaskScheduled ValidatePaymentCode"],[],{status:"(gone)",seats:"",version:""}),
@@ -725,8 +732,16 @@ scenEl.addEventListener("click", e => { const b = e.target.closest("button"); if
 runEl.addEventListener("click", () => timer ? stop() : play());
 
 const pos = i => (i + 0.5) / 4 * 100;
+const seg = (from, to, label, delay) => {
+ const a = Math.min(pos(from), pos(to)), b = Math.max(pos(from), pos(to));
+ const d = delay ? `;animation-delay:${delay}s` : "";
+ return `<span class="arrow ${to > from ? "r" : "l"}" style="left:${a}%;width:${b - a}%${d}"></span><span class="lbl" style="left:${(a + b) / 2}%${d}">${esc(label)}</span>`;
+};
 function rowHtml(s, i) {
  const cls = i < at ? "done" : i === at ? "now" : "todo";
+ if (s.via !== undefined) {
+  return `<div class="srow ${cls}" data-i="${i}">${seg(s.from, s.via, s.hops[0], 0)}<span class="via" style="left:${pos(s.via)}%"></span>${seg(s.via, s.to, s.hops[1], .45)}</div>`;
+ }
  if (s.from === s.to) {
   return `<div class="srow ${cls}" data-i="${i}"><span class="self" style="left:${pos(s.from)}%"></span><span class="lbl" style="left:calc(${pos(s.from)}% + 26px);transform:none">${esc(s.label)}</span></div>`;
  }
