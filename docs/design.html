@@ -614,34 +614,25 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     <tr><th>Unit</th><td class="m">make unit</td><td>Seat conflicts, pinned holds, expiry sweep · decline threshold, idempotent charge · hold clamp, trace text · search, stable fares</td></tr>
     <tr><th>Workflow</th><td class="m">make workflow</td><td>Time-skipping, so minutes run in ms: 15-min expiry and reset, timer frozen while paying, 3 declines, 3 timeouts, double pay, cancel rules · atomic hold replace, ContinueAsNew. Replay of 2 recorded histories: a code change can't break running workflows</td></tr>
     <tr><th>API</th><td class="m">make api</td><td>~5 s, 7 curl checks: one booking and one cancel through nginx → server → Temporal, SSE through the proxy</td></tr>
-    <tr><th>E2E</th><td class="m">make e2e</td><td>Playwright on the live stack: R-01…R-07, one test per spec rule · J1…J5, stories that cross rules or need the real UI. <code>make e2e-headed</code> runs them in a visible browser</td></tr>
+    <tr><th>E2E</th><td class="m">make e2e</td><td>Playwright on the live stack: S-01…S-08, one test per spec requirement (below). <code>make e2e-headed</code> runs them in a visible browser</td></tr>
    </tbody>
   </table></div>
-  <h3>E2E: spec rules</h3>
-  <p class="muted">Codes: <code>00000</code> waits 1 s then always declines; <code>99999</code> hangs past the 3 s attempt timeout. Short holds come from <code>holdSeconds</code> on <code>POST /api/orders</code>. Watch them with <code>make rules</code>, or click a test in the Lab’s Browser tests card (start it with <code>make runner</code>).</p>
+  <h3>E2E: one test per spec requirement</h3>
+  <p class="muted">Codes: <code>00000</code> always declines; <code>99999</code> hangs past the 3 s attempt timeout. Holds are shortened to seconds. Watch them with <code>make e2e-headed</code>, or click a test in the Lab’s Browser tests card (start it with <code>make runner</code>).</p>
   <div class="scroll"><table class="matrix">
-   <thead><tr><th>ID</th><th>Spec rule</th><th>How (sped up)</th><th>Pass when</th></tr></thead>
+   <thead><tr><th>ID</th><th>Requirement</th><th>How (sped up)</th><th>Pass when</th></tr></thead>
    <tbody>
-    <tr><td class="v">R‑01</td><td>5-digit code</td><td>API: 9 bad codes, then <code>12345</code></td><td>Each 400; only <code>12345</code> reaches ValidatePaymentCode</td></tr>
-    <tr><td class="v">R‑02</td><td>3 retry attempts</td><td>Browser: pay <code>00000</code></td><td>Attempts 1–3 declined → PAYMENT_FAILED, seat freed</td></tr>
-    <tr><td class="v">R‑03</td><td>10 s timeout</td><td>Browser: pay <code>99999</code></td><td>Each attempt cut at 3 s; gives up at ~10 s. No expiry mid-payment; seat change and cancel get 409</td></tr>
-    <tr><td class="v">R‑04</td><td>15% failure</td><td>API: 40 payments, attempts read from history</td><td>Decline rate per attempt in 2–35%</td></tr>
-    <tr><td class="v">R‑05</td><td>15-min hold, auto-release</td><td>6 s hold; a second window watches</td><td>EXPIRED; seat frees live on the other map. Pay or re-hold after expiry gets 409</td></tr>
-    <tr><td class="v">R‑06</td><td>Timer refresh</td><td>8 s hold; change seat halfway</td><td>Alive past the first deadline; expires at the new one</td></tr>
-    <tr><td class="v">R‑07</td><td>Seat inventory</td><td>API: 12 orders race one seat; overlapping seat pairs race</td><td>Exactly one 200, 11 × 409; pairs are all or nothing</td></tr>
+    <tr><td class="v">S&#8209;01</td><td>Order, success, live status</td><td>Browser: family of 3 on a partly booked flight</td><td>Countdown ticks; total = 3 × fare; Processing payment; booked over SSE, no reload. A second Pay or a cancel then gets 409</td></tr>
+    <tr><td class="v">S&#8209;02</td><td>5-digit code</td><td>API: 9 bad codes, then <code>12345</code></td><td>Each 400; only <code>12345</code> reaches ValidatePaymentCode</td></tr>
+    <tr><td class="v">S&#8209;03</td><td>3 retries</td><td>Browser: pay <code>00000</code>, trace panel open</td><td>Attempts 1, 2, 3 declined in the trace → PAYMENT_FAILED, seat freed</td></tr>
+    <tr><td class="v">S&#8209;04</td><td>10 s timeout</td><td>Browser: pay <code>99999</code>, trace panel open</td><td>Each attempt cut at 3 s; gives up at ~10 s. No expiry mid-payment; seat change and cancel get 409</td></tr>
+    <tr><td class="v">S&#8209;05</td><td>15% failure rate</td><td>API: 40 payments, attempts read from history</td><td>Decline rate per attempt in 2–35%</td></tr>
+    <tr><td class="v">S&#8209;06</td><td>15-min hold, auto-release</td><td>6 s hold; a second window watches</td><td>EXPIRED; seat frees live on the other map. Pay or re-hold after expiry gets 409</td></tr>
+    <tr><td class="v">S&#8209;07</td><td>Timer refresh</td><td>8 s hold; change seat halfway</td><td>Alive past the first deadline; expires at the new one</td></tr>
+    <tr><td class="v">S&#8209;08</td><td>Seat inventory</td><td>API: 12 orders race one seat, then seat pairs. Browser: Alice and Bob click the same seat</td><td>One 200, 11 × 409; pairs all or nothing. One traveller gets the seat, the other is told it was taken; the winner starts over and the other gets it live</td></tr>
    </tbody>
   </table></div>
-  <h3>E2E: journeys</h3>
-  <div class="scroll"><table class="matrix">
-   <thead><tr><th>ID</th><th>Story</th><th>Adds</th></tr></thead>
-   <tbody>
-    <tr><td class="v">J1</td><td>Family of 3, seats side by side</td><td>Happy path end to end: total = 3 × fare, confirmation code, seats BOOKED. Also proves real-time status: countdown ticks, PAYING, booking over SSE with no reload</td></tr>
-    <tr><td class="v">J2</td><td>Two windows race for the last window seat</td><td>The loser sees "just taken" live and recovers</td></tr>
-    <tr><td class="v">J3</td><td>Start over with seats held</td><td>Cancel frees the seat at once, live on another window</td></tr>
-    <tr><td class="v">J4</td><td>Double-click Pay, second Pay, reload</td><td>One charge; booking survives a reload; cancel after confirm gets 409</td></tr>
-    <tr><td class="v">J5</td><td>Worker stopped mid-payment (runs last, alone)</td><td>Temporal durability: the order confirms after restart</td></tr>
-   </tbody>
-  </table></div>
+  <p class="muted" style="margin-top:12px">Not in the browser: double Pay and a worker outage. Workflow tests reject a second Pay while paying, and replay recorded histories.</p>
  </div>
 </section>
 

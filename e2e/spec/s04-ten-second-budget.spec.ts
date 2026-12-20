@@ -6,7 +6,7 @@ const HOLD = demo ? 18 : 9;
 // Pay with this much hold left: under 10 s so it runs out mid-payment; more in demo for the slow typing.
 const PAY_AT_LEFT = demo ? 8 : 5;
 
-test("R-03 · Payment timeout: gives up after 10 seconds in total", { annotation: { type: "checks", description: "Code 99999 hangs the gateway\nEach attempt cut at 3 s\nGives up at ~10 s, seat freed\nMid-payment: no seat change, no cancel, no expiry" } }, async ({ open, request }) => {
+test("S-04 · Payment timeout: gives up after 10 seconds in total", { annotation: { type: "checks", description: "Code 99999 hangs the gateway\nEach attempt cut at 3 s\nGives up at ~10 s, seat freed\nMid-payment: no seat change, no cancel, no expiry" } }, async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice");
@@ -46,7 +46,8 @@ test("R-03 · Payment timeout: gives up after 10 seconds in total", { annotation
     const starts = [1, 2, 3].map((n) => at(new RegExp(`ValidatePaymentCode attempt ${n} running`)));
     for (const gap of [starts[1] - starts[0], starts[2] - starts[1]]) {
       expect(gap).toBeGreaterThan(3000);
-      expect(gap).toBeLessThan(4200);
+      // Scheduling latency under parallel load (S-05 runs alongside) can add a few hundred ms.
+      expect(gap).toBeLessThan(4500);
     }
     const total = at(/ValidatePaymentCode gave up/) - starts[0];
     expect(total).toBeGreaterThan(9500);

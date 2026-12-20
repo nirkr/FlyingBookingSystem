@@ -30,7 +30,7 @@ function declines(trace: string[]): { attempts: number; declines: number; ok: bo
   throw new Error(`no ValidatePaymentCode outcome in trace: ${trace.join(" | ")}`);
 }
 
-test(`R-04 · Payment gateway: declines about 15% of attempts`, { annotation: { type: "checks", description: "API only, no browser\n40 payments with 12345\nDecline rate within 2–35%" } }, async ({ request }) => {
+test(`S-05 · Payment gateway: declines about 15% of attempts`, { annotation: { type: "checks", description: "API only, no browser\n40 payments with 12345\nDecline rate within 2–35%" } }, async ({ request }) => {
   // Spread over flights: each FlightWorkflow applies its seat updates one at a time.
   const flights = await Promise.all(Array.from({ length: FLIGHTS }, () => randomFlight(request)));
   const slots = (await Promise.all(flights.map(async (f) => (await freeSeats(request, f.id, PER_FLIGHT)).map((seat) => ({ flightId: f.id, seat })))))
@@ -51,7 +51,7 @@ test(`R-04 · Payment gateway: declines about 15% of attempts`, { annotation: { 
   const failed = results.filter((r) => !r.ok).length;
   const rate = declined / attempts;
   const summary = `${declined}/${attempts} attempts declined = ${(rate * 100).toFixed(1)}% (spec 15%); ${results.length - failed} CONFIRMED, ${failed} PAYMENT_FAILED`;
-  console.log(`R-04 observed: ${summary}`);
+  console.log(`S-05 observed: ${summary}`);
   test.info().annotations.push({ type: "observed decline rate", description: summary });
   expect(rate).toBeGreaterThanOrEqual(0.02);
   expect(rate).toBeLessThanOrEqual(0.35);

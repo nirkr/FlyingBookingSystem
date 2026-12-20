@@ -4,11 +4,8 @@ import { defineConfig } from "@playwright/test";
 const demo = !!process.env.DEMO;
 
 export default defineConfig({
-  // rules: one spec rule each, R-01…R-07; journeys: traveller stories that cross rules, J1…J5.
-  projects: [
-    { name: "rules", testDir: "./rules" },
-    { name: "journeys", testDir: "./journeys" },
-  ],
+  // One test per spec requirement, S-01…S-08, in spec order.
+  testDir: "./spec",
   timeout: 150_000,
   expect: { timeout: 10_000 },
   fullyParallel: !demo,

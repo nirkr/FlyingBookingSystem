@@ -6,11 +6,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 const PORT = Number(process.env.RUNNER_PORT ?? 9323);
 const ORIGINS = new Set(["http://localhost:8080", "http://127.0.0.1:8080", "http://localhost:5173"]);
 const GROUPS: Record<string, string[]> = {
-  rules: ["--project=rules"],
-  // J5 stops the shared worker container, so it stays out of one-click runs.
-  journeys: ["--project=journeys", "--grep-invert", "J5 ·"],
+  all: [],
 };
-const TESTS = ["R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "J1", "J2", "J3", "J4"];
+const TESTS = ["S-01", "S-02", "S-03", "S-04", "S-05", "S-06", "S-07", "S-08"];
 const LOG_LINES = 14;
 
 interface Run { target: string; startedAt: string; exitCode: number | null; log: string[] }

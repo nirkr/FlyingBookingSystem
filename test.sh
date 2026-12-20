@@ -55,7 +55,7 @@ wait_ready() {
 
 e2e_deps() { [[ -d e2e/node_modules/@playwright/test ]] || (cd e2e && npm ci); }
 
-browser_tests() { BASE_URL=$BASE bash e2e/run.sh all $headed; }
+browser_tests() { BASE_URL=$BASE bash e2e/run.sh $headed; }
 
 stage "docker running" docker_up || exit 1
 stage "compose up" compose_up || exit 1

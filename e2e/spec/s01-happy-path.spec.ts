@@ -1,9 +1,12 @@
 import { expect, orderState, seatStatus, test } from "../kit";
+import { pay } from "./api";
 import { seatsTogether, seededFlight } from "./helpers";
+import { seedFlights } from "../seed.mts";
 
-// Also proves spec rule "real-time status" (was R-08): live countdown, PAYING, final status over SSE, no reload.
-test("J1 · Happy path: family of 3 books seats together, status updates live", { annotation: { type: "checks", description: "3 seats side by side, total 3 × fare\nCountdown ticks live\nPay → Processing payment\nBooked via live updates, no reload" } }, async ({ open, request }) => {
+// Also proves the real-time status rule: live countdown, PAYING, final status over SSE, no reload.
+test("S-01 · Happy path: family of 3 books seats together, status updates live", { annotation: { type: "checks", description: "3 seats side by side, total 3 × fare\nCountdown ticks live\nPay → Processing payment\nBooked via live updates, no reload\nPaid order: a second Pay or a cancel gets 409" } }, async ({ open, request }) => {
   const flight = await seededFlight(request);
+  await test.step("Flight is partly booked by other travellers (seed, idempotent)", async () => { await seedFlights([flight]); });
   const seats = await seatsTogether(request, flight.id, 3);
   const mom = await open("The Cohens");
   const streams: string[] = [];
@@ -42,5 +45,10 @@ test("J1 · Happy path: family of 3 books seats together, status updates live", 
   await mom.step("Same page, no reload: the status came over the order's SSE stream", async () => {
     expect(await mom.page.evaluate(() => (window as unknown as { noReload?: boolean }).noReload)).toBe(true);
     expect(streams.some((u) => u.includes(`/api/orders/${mom.orderId}/events`))).toBe(true);
+  });
+  await mom.step("Paid order is final: a second Pay or a cancel gets 409", async () => {
+    expect((await pay(request, mom.orderId!, "12345")).status()).toBe(409);
+    expect((await request.post(`/api/orders/${mom.orderId}/cancel`)).status()).toBe(409);
+    expect((await orderState(request, mom.orderId!)).status).toBe("CONFIRMED");
   });
 });

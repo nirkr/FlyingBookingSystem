@@ -7,7 +7,7 @@ const RUNNER = "http://localhost:9323";
 interface Run { target: string; startedAt: string; exitCode: number | null; log: string[] }
 interface Status { busy: boolean; run: Run | null; groups: string[]; tests: string[] }
 
-const GROUP_LABEL: Record<string, string> = { rules: "All spec rules", journeys: "All journeys" };
+const GROUP_LABEL: Record<string, string> = { all: "Run all S-01…S-08" };
 
 // useRunner follows the runner's SSE status; null while the runner is offline.
 function useRunner(): Status | null {
@@ -53,7 +53,7 @@ export function TestRunner() {
   return (
     <section className={`card lab-runner ${cls}`}>
       <div className="lab-title"><h3>Browser tests</h3><span className={`badge ${cls}`}>{label}</span></div>
-      <p className="muted small">Opens Chrome on this machine and runs the Playwright test, slowed down, with a banner per step. J5 (worker outage) runs from the terminal only.</p>
+      <p className="muted small">Opens Chrome on this machine and runs the Playwright test, slowed down, with a banner per step.</p>
       <div className="runner-row">
         {status.groups.map((g) => (
           <button key={g} className="primary" disabled={status.busy} onClick={() => post("/run", { target: g })}>{GROUP_LABEL[g] ?? g}</button>

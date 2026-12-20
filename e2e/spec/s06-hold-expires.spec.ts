@@ -4,7 +4,7 @@ import { holdSeats, pay, traceTexts } from "./api";
 // 15 min in the spec; the API accepts holdSeconds (min 5), injected into the UI's POST /api/orders.
 const HOLD = demo ? 10 : 6;
 
-test(`R-05 · Seat hold: expires and frees the seat (15 min → ${HOLD} s)`, { annotation: { type: "checks", description: "Alice holds a seat and waits\nHold ends → EXPIRED\nBob sees it free live and takes it\nExpired order can't pay or re-hold (409)" } }, async ({ open, request }) => {
+test(`S-06 · Seat hold: expires and frees the seat (15 min → ${HOLD} s)`, { annotation: { type: "checks", description: "Alice holds a seat and waits\nHold ends → EXPIRED\nBob sees it free live and takes it\nExpired order can't pay or re-hold (409)" } }, async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice", "left");

@@ -5,10 +5,7 @@
   "scripts": {
     "test": "playwright test",
     "demo": "DEMO=1 playwright test",
-    "rules": "DEMO=1 playwright test --project=rules",
-    "journeys": "DEMO=1 playwright test --project=journeys",
     "seed": "node seed.mts",
-    "outage": "E2E_WORKER_OUTAGE=1 playwright test -g J5 --workers=1",
     "report": "playwright show-report",
     "typecheck": "tsc"
   },

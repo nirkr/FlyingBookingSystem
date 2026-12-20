@@ -1,6 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 import { expect, type Flight } from "../kit";
-import { BUSY, isWindow, isoDay, SEED_ROUTES, type Flight as SeedFlight } from "../seed.mts";
+import { BUSY, isoDay, SEED_ROUTES, type Flight as SeedFlight } from "../seed.mts";
 
 type Seats = Record<string, { status: string }>;
 
@@ -21,20 +21,6 @@ export async function seededFlight(request: APIRequestContext): Promise<Flight> 
   const to = pick(SEED_ROUTES).to;
   const list = await search(request, to, isoDay(2 + Math.floor(Math.random() * 6)));
   return pick(to === BUSY.to ? list.slice(1) : list);
-}
-
-// busyFlight is the first busy flight (days 1–7) that still has two free window seats; seeding keeps them free.
-export async function busyFlight(request: APIRequestContext): Promise<SeedFlight> {
-  for (let d = BUSY.dayOffset; d <= 7; d++) {
-    const [flight] = await search(request, BUSY.to, isoDay(d));
-    if (flight && (await freeWindowSeats(request, flight.id)).length >= BUSY.freeWindows) return flight;
-  }
-  throw new Error("no busy flight with two free window seats in the next 7 days");
-}
-
-export async function freeWindowSeats(request: APIRequestContext, flightId: string): Promise<string[]> {
-  const map = await seats(request, flightId);
-  return Object.keys(map).filter((s) => isWindow(s) && map[s].status === "AVAILABLE").sort((a, b) => parseInt(a) - parseInt(b));
 }
 
 // seatsTogether finds n free seats side by side in one half-row (ABC or DEF).

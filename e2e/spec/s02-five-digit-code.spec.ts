@@ -14,7 +14,7 @@ const BAD_CODES: [string, unknown][] = [
   ["a number, not a string", 12345],
 ];
 
-test("R-01 · Payment code: only exactly 5 digits are accepted", { annotation: { type: "checks", description: "API only, no browser\n9 bad codes → each 400\nNone reach the gateway\n12345 goes through" } }, async ({ request }) => {
+test("S-02 · Payment code: only exactly 5 digits are accepted", { annotation: { type: "checks", description: "API only, no browser\n9 bad codes → each 400\nNone reach the gateway\n12345 goes through" } }, async ({ request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const order = await newOrder(request, flight.id);

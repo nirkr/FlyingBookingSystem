@@ -7,7 +7,7 @@ const PAY_CODE = "12345";
 const MAX_PAY_TRIES = 4;
 
 export const SEED_ROUTES = ["LHR", "CDG", "ATH", "JFK", "BKK"].map((to) => ({ from: "TLV", to }));
-// BUSY: every day's first TLV→LHR flight is ~75% full with only two window seats left (journey J2).
+// BUSY: every day's first TLV→LHR flight is ~75% full with only two window seats left, to show a nearly full flight.
 export const BUSY = { to: "LHR", dayOffset: 1, fill: 0.75, freeWindows: 2 };
 const HALVES = [["A", "B", "C"], ["D", "E", "F"]];
 const WINDOW_COLS = ["A", "F"];

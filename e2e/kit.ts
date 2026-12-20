@@ -77,9 +77,15 @@ export class Traveller {
       const w = window as unknown as { __e2eBanner?: ShadowRoot };
       if (!w.__e2eBanner) {
         const host = document.createElement("div");
-        host.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:2147483647;pointer-events:none;max-width:calc(100vw - 24px)";
+        host.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:2147483647;pointer-events:none;max-width:calc(100vw - 24px);transition:bottom .25s ease";
         document.body.appendChild(host);
         w.__e2eBanner = host.attachShadow({ mode: "closed" });
+        // Never cover the app's trace panel (bottom right): sit above it whenever the two would overlap.
+        setInterval(() => {
+          const t = document.querySelector(".trace, .trace-pill")?.getBoundingClientRect();
+          const overlaps = t && t.width > 0 && t.left < host.getBoundingClientRect().right + 12;
+          host.style.bottom = overlaps ? `${innerHeight - t.top + 12}px` : "12px";
+        }, 200);
       }
       const root = w.__e2eBanner;
       if (!root.childElementCount) root.innerHTML = `<style>

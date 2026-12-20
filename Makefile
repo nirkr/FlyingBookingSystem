@@ -1,4 +1,4 @@
-.PHONY: test unit workflow vet temporal worker server web dev up down api e2e e2e-headed e2e-rules e2e-rules-headed e2e-journeys e2e-journeys-headed demo seed journeys check rules runner
+.PHONY: test unit workflow vet temporal worker server web dev up down api e2e e2e-headed demo seed check runner
 
 # Unit + workflow layers.
 test:
@@ -46,31 +46,15 @@ down:
 api:
 	e2e/api.sh
 
-# E2E layer (stack running): Playwright rules + journeys, J5 last; plan in e2e/PLAN.md.
+# E2E layer (stack running): S-01…S-08, one test per spec requirement; plan in e2e/PLAN.md.
 e2e:
-	e2e/run.sh all
+	e2e/run.sh
 
 # Same, in a visible browser, slowed down, one test at a time.
 e2e-headed:
-	e2e/run.sh all --headed
+	e2e/run.sh --headed
 
-# One group only: spec rules R-01..R-07, or journeys J1..J5.
-e2e-rules:
-	e2e/run.sh rules
-
-e2e-rules-headed:
-	e2e/run.sh rules --headed
-
-e2e-journeys:
-	e2e/run.sh journeys
-
-e2e-journeys-headed:
-	e2e/run.sh journeys --headed
-
-# Old names.
 demo: e2e-headed
-rules: e2e-rules-headed
-journeys: e2e-journeys-headed
 
 # Books a realistic share of seats on the next 7 days' TLV flights via the API; safe to rerun.
 seed:

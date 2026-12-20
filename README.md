@@ -59,18 +59,31 @@ It checks Docker, runs `docker compose up -d --build`, waits for the API, then r
 | Unit | `make unit` | Go | Seat rules, payment code check, idempotent charge, search, HTTP helpers |
 | Workflow | `make workflow` | Go | Both workflows on Temporal's time-skipping test env: 15-min expiry and reset, timer frozen while paying, 3 attempts, double pay, cancel; replay of recorded histories |
 | API | `make api` | Stack up | One booking and one cancel through nginx, server and Temporal; SSE |
-| E2E | `make e2e` | Stack up | Playwright: spec rules R-01…R-07 (holds shortened to seconds) and journeys J1…J5 |
+| E2E | `make e2e` | Stack up | Playwright on the live stack: S-01…S-08, one test per spec requirement (below) |
 
-Run one part, with the stack up (`docker compose up -d`):
+E2E tests, one per spec requirement. Holds are shortened to seconds; browser tests open the admin trace panel, so every payment attempt and timer is on screen.
+
+| ID | Spec requirement | Shows |
+|---|---|---|
+| S-01 | Order, success, live status | Family of 3 books seats together; countdown ticks, Processing payment, booked over SSE with no reload; a paid order can't be paid or cancelled again |
+| S-02 | 5-digit code | 9 bad codes get 400 and never reach the gateway; `12345` goes through |
+| S-03 | 3 retries | Code `00000`: attempts 1, 2, 3 declined in the trace, then PAYMENT_FAILED, seat freed |
+| S-04 | 10 s timeout | Code `99999`: each attempt cut at 3 s, gives up at ~10 s; no expiry, seat change or cancel mid-payment |
+| S-05 | 15% failure rate | 40 payments; observed decline rate within 2–35% |
+| S-06 | 15-min hold, auto-release | Hold runs out → EXPIRED; a second traveller sees the seat free live and takes it |
+| S-07 | Timer refresh | Changing seats restarts the hold; still held past the first deadline |
+| S-08 | Seat inventory | 12 parallel orders → one wins; Alice and Bob click the same seat → one gets it; the winner starts over → the other gets it live |
+
+With the stack up (`docker compose up -d`):
 
 ```bash
 make test                # unit + workflow, no stack needed
-make e2e-headed          # all e2e tests in a visible browser, slowed down
-make e2e-rules           # spec rules only        (e2e-rules-headed to watch)
-make e2e-journeys        # journeys only          (e2e-journeys-headed to watch)
+make e2e                 # all e2e tests, headless
+make e2e-headed          # same, in a visible browser, slowed down
+e2e/run.sh --headed S-03 # one test (or several IDs)
 ```
 
-In the visible browser a card at the bottom left shows the test, what it checks and the current step. J5 stops the worker container, so it always runs last, alone. To start tests from the Lab page instead, run `make runner` and use its Browser tests card. Report: `cd e2e && npm run report`. Plan: [e2e/PLAN.md](e2e/PLAN.md).
+In the visible browser a card at the bottom left shows the test, what it checks and the current step; it moves above the trace panel when they'd overlap. To start tests from the Lab page instead, run `make runner` and use its Browser tests card. Report: `cd e2e && npm run report`. Plan: [e2e/PLAN.md](e2e/PLAN.md).
 
 ## Scope
 
@@ -109,7 +122,7 @@ In the visible browser a card at the bottom left shows the test, what it checks 
 |---|---|---|
 | `server/` | Go module: `cmd/server` (REST + SSE), `cmd/worker` (workflows + activities), `internal/{booking,workflows,activities,api,platform,seed}` | `server`, `worker` |
 | `web/` | React + Vite client; `nginx.conf` serves it and proxies `/api` | `web` |
-| `e2e/` | API layer (`api.sh`); e2e layer: Playwright rules and journeys ([PLAN.md](e2e/PLAN.md)) | |
+| `e2e/` | API layer (`api.sh`); e2e layer: Playwright tests S-01…S-08 in `e2e/spec` ([PLAN.md](e2e/PLAN.md)) | |
 | `docs/` | Design document, decisions | |
 | `docker-compose.yml` | The four services: `temporal`, `worker`, `server`, `web` | |
 | `test.sh` | Build + all four test layers | |

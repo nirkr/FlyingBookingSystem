@@ -4,7 +4,7 @@ import { demo, expect, freeSeats, orderState, randomFlight, seatStatus, test } f
 const HOLD = demo ? 16 : 8;
 const CHANGE_AT = HOLD / 2;
 
-test(`R-06 · Seat hold: changing seats restarts the timer (15 min → ${HOLD} s)`, { annotation: { type: "checks", description: "Alice changes seat halfway\nStill held past the first deadline\nExpires at the new one" } }, async ({ open, request }) => {
+test(`S-07 · Seat hold: changing seats restarts the timer (15 min → ${HOLD} s)`, { annotation: { type: "checks", description: "Alice changes seat halfway\nStill held past the first deadline\nExpires at the new one" } }, async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [first, second] = await freeSeats(request, flight.id, 2);
   const alice = await open("Alice");
