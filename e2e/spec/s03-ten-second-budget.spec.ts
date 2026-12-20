@@ -6,7 +6,7 @@ const HOLD = demo ? 18 : 9;
 // Pay with this much hold left: under 10 s so it runs out mid-payment; more in demo for the slow typing.
 const PAY_AT_LEFT = demo ? 8 : 5;
 
-test("S-04 · Payment timeout: gives up after 10 seconds in total", { annotation: { type: "checks", description: "Code 99999 hangs the gateway\nEach attempt cut at 3 s\nGives up at ~10 s, seat freed\nMid-payment: no seat change, no cancel, no expiry" } }, async ({ open, request }) => {
+test("S-03 · Payment timeout: gives up after 10 seconds in total", { annotation: { type: "checks", description: "Code 99999 hangs the gateway\nEach attempt cut at 3 s\nGives up at ~10 s, seat freed\nMid-payment: no seat change, no cancel, no expiry" } }, async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice");

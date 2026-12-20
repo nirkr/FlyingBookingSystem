@@ -1,7 +1,7 @@
 import { expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../kit";
 import { traceTexts } from "./api";
 
-test("S-03 · Payment declined: retried 3 times, then fails", { annotation: { type: "checks", description: "Code 00000 always declines\nAttempts 1, 2, 3 declined\nThen PAYMENT_FAILED, seat freed" } }, async ({ open, request }) => {
+test("S-02 · Payment declined: retried 3 times, then fails", { annotation: { type: "checks", description: "Code 00000 always declines\nAttempts 1, 2, 3 declined\nThen PAYMENT_FAILED, seat freed" } }, async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice");

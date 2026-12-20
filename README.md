@@ -61,18 +61,18 @@ It checks Docker, runs `docker compose up -d --build`, waits for the API, then r
 | API | `make api` | Stack up | One booking and one cancel through nginx, server and Temporal; SSE |
 | E2E | `make e2e` | Stack up | Playwright on the live stack: S-01…S-08, one test per spec requirement (below) |
 
-E2E tests, one per spec requirement. Holds are shortened to seconds; browser tests open the admin trace panel, so every payment attempt and timer is on screen. S-03 and S-04 hold the seat through the API and open straight on the payment step.
+E2E tests, one per spec requirement: browser tests first, API-only tests last. Holds are shortened to seconds; browser tests open the admin trace panel, so every payment attempt and timer is on screen. S-02 and S-03 hold the seat through the API and open straight on the payment step.
 
 | ID | Spec requirement | Shows |
 |---|---|---|
 | S-01 | Order, success, live status | Family of 3 books seats together; countdown ticks, Processing payment, booked over SSE with no reload; a paid order can't be paid or cancelled again |
-| S-02 | 5-digit code | The form keeps digits only, max 5; 9 bad codes sent straight to the server get 400 and never reach the gateway; `12345` goes through |
-| S-03 | 3 retries | Code `00000`: attempts 1, 2, 3 declined in the trace, then PAYMENT_FAILED, seat freed |
-| S-04 | 10 s timeout | Code `99999`: each attempt cut at 3 s, gives up at ~10 s; no expiry, seat change or cancel mid-payment |
-| S-05 | 15% failure rate | 40 payments with a running count on screen; observed decline rate within 2–35% |
-| S-06 | 15-min hold, auto-release | Hold runs out → EXPIRED; a second traveller sees the seat free live and takes it |
-| S-07 | Timer refresh | Changing seats restarts the hold; still held past the first deadline |
-| S-08 | Seat inventory | 12 parallel orders → one wins; Alice and Bob click the same seat → one gets it; the winner starts over → the other gets it live |
+| S-02 | 3 retries | Code `00000`: attempts 1, 2, 3 declined in the trace, then PAYMENT_FAILED, seat freed |
+| S-03 | 10 s timeout | Code `99999`: each attempt cut at 3 s, gives up at ~10 s; no expiry, seat change or cancel mid-payment |
+| S-04 | 15-min hold, refresh, auto-release | Alice changes seat halfway: the timer restarts, still held past the first deadline; then EXPIRED, and Bob sees the seat free live and takes it |
+| S-05 | Seat inventory | Bob picks a seat, Alice holds it first; Bob is told live it was just taken; Alice starts over, the seat frees live, Bob holds it |
+| S-06 | 5-digit code (API) | 9 bad codes get 400 and never reach the gateway; `12345` goes through |
+| S-07 | 15% failure rate (API) | 10 payments; prints the observed decline rate (expect ~1–2 declines) |
+| S-08 | Seat inventory under load (API) | 12 parallel orders on one seat → one wins; overlapping seat pairs → all or nothing |
 
 With the stack up (`docker compose up -d`):
 
@@ -80,7 +80,7 @@ With the stack up (`docker compose up -d`):
 make test                # unit + workflow, no stack needed
 make e2e                 # all e2e tests, headless
 make e2e-headed          # same, in a visible browser, slowed down
-e2e/run.sh --headed S-03 # one test (or several IDs)
+e2e/run.sh --headed S-05 # one test (or several IDs)
 ```
 
 In the visible browser a card at the bottom left shows the test, what it checks and the current step; it moves above the trace panel when they'd overlap. To start tests from the Lab page instead, run `make runner` and use its Browser tests card. Report: `cd e2e && npm run report`. Plan: [e2e/PLAN.md](e2e/PLAN.md).

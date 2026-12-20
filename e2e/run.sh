@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the e2e tests (S-01…S-08) against the running stack: e2e/run.sh [--headed] [ID…]
-# --headed: visible browser, slowed down, one test at a time. IDs pick tests, e.g. e2e/run.sh --headed S-03 S-08.
+# --headed: visible browser, slowed down, one test at a time. IDs pick tests, e.g. e2e/run.sh --headed S-04 S-05.
 set -uo pipefail
 cd "$(dirname "$0")"
 
