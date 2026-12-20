@@ -61,7 +61,7 @@ It checks Docker, runs `docker compose up -d --build`, waits for the API, then r
 | API | `make api` | Stack up | One booking and one cancel through nginx, server and Temporal; SSE |
 | E2E | `make e2e` | Stack up | Playwright on the live stack: S-01…S-08, one test per spec requirement (below) |
 
-E2E tests, one per spec requirement. Holds are shortened to seconds; browser tests open the admin trace panel, so every payment attempt and timer is on screen.
+E2E tests, one per spec requirement. Holds are shortened to seconds; browser tests open the admin trace panel, so every payment attempt and timer is on screen. S-03 and S-04 hold the seat through the API and open straight on the payment step.
 
 | ID | Spec requirement | Shows |
 |---|---|---|

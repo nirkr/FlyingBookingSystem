@@ -53,11 +53,13 @@ export class Traveller {
   // title and checks come from the test: its name and its "checks" annotation (short lines, one per bullet).
   constructor(readonly page: Page, readonly name: string, private readonly title: string, private readonly checks = "") {
     page.on("response", async (res) => {
-      if (res.request().method() === "POST" && res.url().endsWith("/api/orders") && res.ok()) {
-        this.orderId = (await res.json()).orderId;
-        base.info().annotations.push({ type: `${name}'s order (Temporal)`, description: `${TEMPORAL_UI}/namespaces/default/workflows/order-${this.orderId}` });
-      }
+      if (res.request().method() === "POST" && res.url().endsWith("/api/orders") && res.ok()) this.track((await res.json()).orderId);
     });
+  }
+
+  private track(orderId: string) {
+    this.orderId = orderId;
+    base.info().annotations.push({ type: `${this.name}'s order (Temporal)`, description: `${TEMPORAL_UI}/namespaces/default/workflows/order-${orderId}` });
   }
 
   // step shows the action in the on-page banner and as a step in the HTML report.
@@ -193,13 +195,21 @@ export class Traveller {
     });
   }
 
-  // bookToPayment: search, pick one seat, hold it, open the trace panel and reach the payment step.
-  async bookToPayment(flight: Flight, seat: string) {
-    await this.selectFlight(flight);
-    await this.pickSeats([seat]);
-    await this.holdAndContinue();
+  // openAtPayment skips the booking screens: it holds the seat through the API, then opens the app on the payment step
+  // through the app's test-only entry (web/src/e2eResume.ts), with the trace panel open.
+  async openAtPayment(request: APIRequestContext, flight: Flight, seat: string, holdSeconds?: number) {
+    await this.step(`Setup via API: order on ${flight.number}, seat ${seat} held${holdSeconds ? ` (hold ${holdSeconds} s)` : ""}`, async () => {
+      const res = await request.post("/api/orders", { data: { flightId: flight.id, holdSeconds } });
+      expect(res.status()).toBe(201);
+      this.track((await res.json()).orderId);
+      expect((await request.put(`/api/orders/${this.orderId}/seats`, { data: { seats: [seat] } })).status()).toBe(200);
+    });
+    await this.step("Open the app straight on the payment step", async () => {
+      await this.page.addInitScript((v) => sessionStorage.setItem("e2e-resume", v), JSON.stringify({ flight, orderId: this.orderId }));
+      await this.page.reload();
+      await expect(this.codeInput()).toBeVisible();
+    });
     await this.step("Open the admin trace panel", () => this.showTrace());
-    await this.toPayment();
   }
 
   // showTrace turns on the admin trace panel (Lab's "trace" flag) and expands it; needs an order.

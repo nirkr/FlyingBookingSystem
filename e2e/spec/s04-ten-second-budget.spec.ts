@@ -10,9 +10,7 @@ test("S-04 · Payment timeout: gives up after 10 seconds in total", { annotation
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice");
-  await alice.shortHold(HOLD);
-
-  await alice.bookToPayment(flight, seat);
+  await alice.openAtPayment(request, flight, seat, HOLD);
   await alice.step(`Wait until the ${HOLD} s hold has ${PAY_AT_LEFT} s left, so it runs out mid-payment`, () =>
     expect.poll(() => alice.holdSecondsLeft(), { timeout: HOLD * 1000 }).toBeLessThanOrEqual(PAY_AT_LEFT));
   await alice.pay("99999");

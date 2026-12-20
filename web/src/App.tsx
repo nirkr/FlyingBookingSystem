@@ -10,6 +10,7 @@ import { SeatStep } from "./components/SeatStep";
 import { Stepper, type Step } from "./components/Stepper";
 import { TracePanel } from "./components/TracePanel";
 import { TripBar } from "./components/TripBar";
+import { e2eResume } from "./e2eResume";
 import { addDays, today } from "./format";
 import { Lab } from "./lab/Lab";
 import { isEditable, isFinal, type Airport, type Flight, type OrderState, type SearchQuery } from "./types";
@@ -26,10 +27,11 @@ const tomorrow = addDays(today(), 1);
 const initialQuery: SearchQuery = { from: "TLV", to: "LHR", dateFrom: tomorrow, dateTo: addDays(tomorrow, 3), passengers: 1 };
 
 export function App() {
-  const [step, setStep] = useState<Step>("search");
+  const [resume] = useState(e2eResume);
+  const [step, setStep] = useState<Step>(resume ? "payment" : "search");
   const [query, setQuery] = useState(initialQuery);
-  const [flight, setFlight] = useState<Flight | null>(null);
-  const [orderId, setOrderId] = useState<string | null>(null);
+  const [flight, setFlight] = useState<Flight | null>(resume?.flight ?? null);
+  const [orderId, setOrderId] = useState<string | null>(resume?.orderId ?? null);
   // An action's reply can beat the stream's next tick, so the newest of the two is shown.
   const [reply, setReply] = useState<OrderState | null>(null);
   const { busy, error, run, clearError } = useAction();

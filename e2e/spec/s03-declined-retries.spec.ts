@@ -6,7 +6,7 @@ test("S-03 · Payment declined: retried 3 times, then fails", { annotation: { ty
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice");
 
-  await alice.bookToPayment(flight, seat);
+  await alice.openAtPayment(request, flight, seat);
   await alice.pay("00000");
 
   const lines = alice.traceLines();

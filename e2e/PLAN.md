@@ -17,8 +17,8 @@ Browser tests open the admin trace panel, so each attempt and timer is on screen
 |---|---|---|---|
 | S-01 | Order, success, real-time status | Browser, family of 3 on a partly booked flight (seeded by the test) | Countdown ~15:00 and ticking; total = 3 × fare; Processing payment; confirmation code, seats `BOOKED`, over SSE with no reload. Then a second Pay or a cancel gets 409 |
 | S-02 | 5-digit code | API: 9 bad codes (4/6 digits, letter, empty, spaces, sign, full-width, number), then `12345` | Each 400, order still `SEATS_HELD`; only `12345` reaches `ValidatePaymentCode` |
-| S-03 | 3 retries | Browser, pay `00000` | Trace shows attempts 1–3 declined, `failed for good (attempt 3)`; `PAYMENT_FAILED`; seat `AVAILABLE` |
-| S-04 | 10 s timeout | Browser, 9 s hold, pay `99999` with ~5 s left | Attempts cut at 3 s (StartToClose), gives up at ~10 s (ScheduleToClose); server clock 9.5–10.8 s. Mid-payment: seat change and cancel get 409; the hold deadline passes with no expiry |
+| S-03 | 3 retries | Seat held via API, browser opens on the payment step, pay `00000` | Trace shows attempts 1–3 declined, `failed for good (attempt 3)`; `PAYMENT_FAILED`; seat `AVAILABLE` |
+| S-04 | 10 s timeout | 9 s hold via API, browser opens on the payment step, pay `99999` with ~5 s left | Attempts cut at 3 s (StartToClose), gives up at ~10 s (ScheduleToClose); server clock 9.5–10.8 s. Mid-payment: seat change and cancel get 409; the hold deadline passes with no expiry |
 | S-05 | 15% failure rate | API: 40 orders, pay `12345`, attempts read from each trace | Decline rate per attempt in 2–35%; observed rate printed |
 | S-06 | 15-min hold, auto-release | Browser, 6 s hold; Bob watches | `EXPIRED`; seat frees live on Bob's map; Bob holds it; paying or re-holding the expired order gets 409 |
 | S-07 | Timer refresh | Browser, 8 s hold; change seat halfway | Still held past the first deadline; `EXPIRED` at the new one |
@@ -38,7 +38,9 @@ Covered there, so not repeated in the browser:
 
 `make seed` books 15–30% of seats on TLV flights for the next 7 days through the public API, plus a few live holds, for a realistic demo. S-01 seeds its own flight first, so the tests don't need it. Env: `SEED_DAYS` (7), `SEED_CONCURRENCY` (12), `BASE_URL`.
 
-Short holds: Playwright `page.route` adds `holdSeconds` to the UI's `POST /api/orders`; the app is unchanged.
+Short holds: Playwright `page.route` adds `holdSeconds` to the UI's `POST /api/orders`.
+
+S-03 and S-04 skip the booking screens: the kit holds the seat through the API and stores the order in `sessionStorage` (`e2e-resume`); the app's test-only entry (`web/src/e2eResume.ts`) then opens it on the payment step. Users never set it, so a refresh still starts at search.
 
 ## Run
 
