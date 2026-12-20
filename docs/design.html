@@ -623,10 +623,10 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    <thead><tr><th>ID</th><th>Requirement</th><th>How (sped up)</th><th>Pass when</th></tr></thead>
    <tbody>
     <tr><td class="v">S&#8209;01</td><td>Order, success, live status</td><td>Browser: family of 3 on a partly booked flight</td><td>Countdown ticks; total = 3 × fare; Processing payment; booked over SSE, no reload. A second Pay or a cancel then gets 409</td></tr>
-    <tr><td class="v">S&#8209;02</td><td>5-digit code</td><td>API: 9 bad codes, then <code>12345</code></td><td>Each 400; only <code>12345</code> reaches ValidatePaymentCode</td></tr>
+    <tr><td class="v">S&#8209;02</td><td>5-digit code</td><td>Payment step: the form keeps digits only, max 5. Then 9 bad codes sent straight to the server, then <code>12345</code></td><td>Each 400; only <code>12345</code> reaches ValidatePaymentCode</td></tr>
     <tr><td class="v">S&#8209;03</td><td>3 retries</td><td>Seat held via API; browser opens on the payment step; pay <code>00000</code>, trace panel open</td><td>Attempts 1, 2, 3 declined in the trace → PAYMENT_FAILED, seat freed</td></tr>
     <tr><td class="v">S&#8209;04</td><td>10 s timeout</td><td>Seat held via API; browser opens on the payment step; pay <code>99999</code>, trace panel open</td><td>Each attempt cut at 3 s; gives up at ~10 s. No expiry mid-payment; seat change and cancel get 409</td></tr>
-    <tr><td class="v">S&#8209;05</td><td>15% failure rate</td><td>API: 40 payments, attempts read from history</td><td>Decline rate per attempt in 2–35%</td></tr>
+    <tr><td class="v">S&#8209;05</td><td>15% failure rate</td><td>API: 40 payments, attempts read from history; a window shows the running count</td><td>Decline rate per attempt in 2–35%</td></tr>
     <tr><td class="v">S&#8209;06</td><td>15-min hold, auto-release</td><td>6 s hold; a second window watches</td><td>EXPIRED; seat frees live on the other map. Pay or re-hold after expiry gets 409</td></tr>
     <tr><td class="v">S&#8209;07</td><td>Timer refresh</td><td>8 s hold; change seat halfway</td><td>Alive past the first deadline; expires at the new one</td></tr>
     <tr><td class="v">S&#8209;08</td><td>Seat inventory</td><td>API: 12 orders race one seat, then seat pairs. Browser: Alice and Bob click the same seat</td><td>One 200, 11 × 409; pairs all or nothing. One traveller gets the seat, the other is told it was taken; the winner starts over and the other gets it live</td></tr>

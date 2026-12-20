@@ -66,10 +66,10 @@ E2E tests, one per spec requirement. Holds are shortened to seconds; browser tes
 | ID | Spec requirement | Shows |
 |---|---|---|
 | S-01 | Order, success, live status | Family of 3 books seats together; countdown ticks, Processing payment, booked over SSE with no reload; a paid order can't be paid or cancelled again |
-| S-02 | 5-digit code | 9 bad codes get 400 and never reach the gateway; `12345` goes through |
+| S-02 | 5-digit code | The form keeps digits only, max 5; 9 bad codes sent straight to the server get 400 and never reach the gateway; `12345` goes through |
 | S-03 | 3 retries | Code `00000`: attempts 1, 2, 3 declined in the trace, then PAYMENT_FAILED, seat freed |
 | S-04 | 10 s timeout | Code `99999`: each attempt cut at 3 s, gives up at ~10 s; no expiry, seat change or cancel mid-payment |
-| S-05 | 15% failure rate | 40 payments; observed decline rate within 2–35% |
+| S-05 | 15% failure rate | 40 payments with a running count on screen; observed decline rate within 2–35% |
 | S-06 | 15-min hold, auto-release | Hold runs out → EXPIRED; a second traveller sees the seat free live and takes it |
 | S-07 | Timer refresh | Changing seats restarts the hold; still held past the first deadline |
 | S-08 | Seat inventory | 12 parallel orders → one wins; Alice and Bob click the same seat → one gets it; the winner starts over → the other gets it live |

@@ -11,15 +11,15 @@ Each behaviour is tested once, at the lowest layer that can prove it. The browse
 
 ## E2E: one test per spec requirement
 
-Browser tests open the admin trace panel, so each attempt and timer is on screen. S-02 and S-05 call the API only; S-08 starts with API races, then two browser windows. Codes: `00000` waits 1 s then always declines; `99999` hangs until the 3 s attempt timeout.
+Browser tests open the admin trace panel, so each attempt and timer is on screen. S-05 pays through the API and shows a running count; S-08 starts with API races, then two browser windows. Codes: `00000` waits 1 s then always declines; `99999` hangs until the 3 s attempt timeout.
 
 | ID | Requirement | How | Expected |
 |---|---|---|---|
 | S-01 | Order, success, real-time status | Browser, family of 3 on a partly booked flight (seeded by the test) | Countdown ~15:00 and ticking; total = 3 × fare; Processing payment; confirmation code, seats `BOOKED`, over SSE with no reload. Then a second Pay or a cancel gets 409 |
-| S-02 | 5-digit code | API: 9 bad codes (4/6 digits, letter, empty, spaces, sign, full-width, number), then `12345` | Each 400, order still `SEATS_HELD`; only `12345` reaches `ValidatePaymentCode` |
+| S-02 | 5-digit code | Opens on the payment step: the form keeps digits only, max 5. Then 9 bad codes straight to the server (4/6 digits, letter, empty, spaces, sign, full-width, number), then `12345` in the form | Each 400, order still `SEATS_HELD`; only `12345` reaches `ValidatePaymentCode` |
 | S-03 | 3 retries | Seat held via API, browser opens on the payment step, pay `00000` | Trace shows attempts 1–3 declined, `failed for good (attempt 3)`; `PAYMENT_FAILED`; seat `AVAILABLE` |
 | S-04 | 10 s timeout | 9 s hold via API, browser opens on the payment step, pay `99999` with ~5 s left | Attempts cut at 3 s (StartToClose), gives up at ~10 s (ScheduleToClose); server clock 9.5–10.8 s. Mid-payment: seat change and cancel get 409; the hold deadline passes with no expiry |
-| S-05 | 15% failure rate | API: 40 orders, pay `12345`, attempts read from each trace | Decline rate per attempt in 2–35%; observed rate printed |
+| S-05 | 15% failure rate | API: 40 orders, pay `12345`, attempts read from each trace; a window shows the running count | Decline rate per attempt in 2–35%; observed rate printed |
 | S-06 | 15-min hold, auto-release | Browser, 6 s hold; Bob watches | `EXPIRED`; seat frees live on Bob's map; Bob holds it; paying or re-holding the expired order gets 409 |
 | S-07 | Timer refresh | Browser, 8 s hold; change seat halfway | Still held past the first deadline; `EXPIRED` at the new one |
 | S-08 | Seat inventory | API: 12 orders race one seat; 9 orders race overlapping pairs. Browser: Alice and Bob click the same seat; the winner starts over | One 200, 11 × 409; pairs all or nothing. In the UI one gets the seat, the other is told it was just taken; after Start over (`CANCELLED`) the seat frees live and the other takes it |
