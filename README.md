@@ -113,7 +113,7 @@ In the visible browser a card at the bottom left shows the test, what it checks 
 | GET | `/api/orders/{id}/events` | SSE: order state on every change; closes when final |
 | GET | `/api/orders/{id}/trace` | SSE: the order's workflow history in plain words (admin trace) |
 | PUT | `/api/orders/{id}/seats` `{"seats":["12A"]}` | `200`; `409` taken (with `taken` list); `400` unknown seat; `410` expired |
-| POST | `/api/orders/{id}/pay` `{"code":"12345"}` | `202` started; `400` bad code; `409` wrong state |
+| POST | `/api/orders/{id}/pay` `{"code":"12345"}` | `202` started; `400` bad code; `409` wrong state; `410` expired |
 | POST | `/api/orders/{id}/cancel` | `200` `CANCELLED`, seats released; `409` paying or final; `404` unknown |
 
 ## Repository layout

@@ -187,7 +187,15 @@ func (s *Server) updateOrder(ctx context.Context, orderID, name string, args ...
 	if queryErr != nil {
 		return state, err
 	}
-	return current, booking.NewError(booking.ErrTypeInvalidState, "order is %s", current.Status)
+	return current, finishedOrderError(current.Status)
+}
+
+// finishedOrderError answers an update to a finished order the way the running workflow would: expired is 410, the rest 409.
+func finishedOrderError(status booking.OrderStatus) error {
+	if status == booking.OrderExpired {
+		return booking.NewError(booking.ErrTypeHoldExpired, "seat hold expired")
+	}
+	return booking.NewError(booking.ErrTypeInvalidState, "order is %s", status)
 }
 
 func (s *Server) seatMap(ctx context.Context, flightID string) (booking.FlightState, error) {

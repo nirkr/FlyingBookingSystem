@@ -49,8 +49,8 @@ test(`S-04 · Seat hold: a seat change restarts it; when it runs out the seat fr
   });
   await bob.step(`${second} frees up live, no reload`, () => expect(bob.seat(second)).toBeEnabled());
   expect(await seatStatus(request, flight.id, second)).toBe("AVAILABLE");
-  await alice.step("Too late: paying the expired order → 409", async () => {
-    expect((await pay(request, alice.orderId!, "12345")).status()).toBe(409);
+  await alice.step("Too late: paying the expired order → 410", async () => {
+    expect((await pay(request, alice.orderId!, "12345")).status()).toBe(410);
   });
   await bob.pickSeats([second]);
   await bob.holdAndContinue();
