@@ -20,6 +20,12 @@ export interface Flight {
 type Slot = "full" | "left" | "right";
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+const shiftDay = (day: string, n: number) => isoDate(new Date(Date.parse(day) + n * 86_400_000));
+// cardDay matches the flight card's date (web/src/format.ts day()).
+const cardDay = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+// Search form date labels.
+const DATE_FROM = "Earliest departure";
+const DATE_UNTIL = "Latest departure";
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
 // randomFlight picks a random future flight so reruns don't meet persisted seat state.
@@ -116,22 +122,26 @@ export class Traveller {
     });
   }
 
+  // selectFlight searches a 4-day window around the flight (day before to 2 days after), like a traveller would.
   async selectFlight(flight: Flight, passengers = 1) {
     const day = flight.departsAt.slice(0, 10);
-    await this.step(`Search ${flight.origin} → ${flight.destination} on ${day}`, async () => {
+    const [from, until] = [shiftDay(day, -1), shiftDay(day, 2)];
+    await this.step(`Search ${flight.origin} → ${flight.destination}, ${from} to ${until}`, async () => {
       const p = this.page;
       await p.getByRole("combobox", { name: "From", exact: true }).selectOption(flight.origin);
       await p.getByRole("combobox", { name: "To", exact: true }).selectOption(flight.destination);
-      await p.getByLabel("Departure from").fill(day);
-      await p.getByLabel("Departure until").fill(day);
+      await p.getByLabel(DATE_FROM).fill(from);
+      await p.getByLabel(DATE_UNTIL).fill(until);
       await p.getByRole("combobox", { name: "Passengers" }).selectOption(String(passengers));
-      // A changed query refetches: wait for it so a stale list (same number, other days) can't be clicked.
+      // A changed query refetches: wait for it so a stale list (other days) can't be clicked.
       const search = p.getByRole("button", { name: /search flights/i });
       if (!(await p.getByText(/search to update the flights/i).isVisible())) return search.click();
-      await Promise.all([p.waitForResponse((r) => r.url().includes("/api/flights?") && r.url().includes(`dateTo=${day}`)), search.click()]);
+      await Promise.all([p.waitForResponse((r) => r.url().includes("/api/flights?") && r.url().includes(`dateTo=${until}`)), search.click()]);
     });
-    await this.step(`Select flight ${flight.number}`, async () => {
-      const select = this.page.getByRole("listitem").filter({ hasText: flight.number }).getByRole("button", { name: "Select" });
+    // The same flight number flies every day, so match the card by date too ("Sat 2 Jan · LY 081").
+    const label = `${cardDay(flight.departsAt)} · ${flight.number}`;
+    await this.step(`Select ${label}`, async () => {
+      const select = this.page.getByRole("listitem").filter({ hasText: label }).getByRole("button", { name: "Select" });
       await expect(select).toHaveCount(1);
       await select.click();
     });

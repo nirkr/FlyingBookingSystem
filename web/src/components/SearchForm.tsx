@@ -33,11 +33,11 @@ export const SearchForm = memo(function SearchForm({ airports, initial, onSearch
         <button type="button" className="swap" title="Swap" onClick={() => set({ from: q.to, to: q.from })}>⇄</button>
         <Field label="To">{airportSelect(q.to, (to) => set({ to }))}</Field>
       </div>
-      <Field label="Departure from">
+      <Field label="Earliest departure">
         <input type="date" value={q.dateFrom} min={minDate} max={addDays(minDate, SCHEDULE_DAYS - 1)}
           onChange={(e) => set({ dateFrom: e.target.value, dateTo: e.target.value > q.dateTo ? e.target.value : q.dateTo })} />
       </Field>
-      <Field label="Departure until">
+      <Field label="Latest departure">
         <input type="date" value={q.dateTo} min={q.dateFrom} max={addDays(minDate, SCHEDULE_DAYS - 1)}
           onChange={(e) => set({ dateTo: e.target.value })} />
       </Field>
