@@ -40,7 +40,7 @@ Covered there, so not repeated in the browser:
 
 Short holds: Playwright `page.route` adds `holdSeconds` to the UI's `POST /api/orders`.
 
-S-03 and S-04 skip the booking screens: the kit holds the seat through the API and stores the order in `sessionStorage` (`e2e-resume`); the app's test-only entry (`web/src/e2eResume.ts`) then opens it on the payment step. Users never set it, so a refresh still starts at search.
+S-02 and S-03 skip the booking screens: the kit holds the seat through the API and stores the order in `sessionStorage` (`e2e-resume`); the app's test-only entry (`web/src/e2eResume.ts`) then opens it on the payment step. Users never set it, so a refresh still starts at search.
 
 ## Run
 
