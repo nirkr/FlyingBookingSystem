@@ -306,6 +306,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     <tr><th>Changing seats is one swap</th><td>Old seats freed, new ones held in one step; clock restarts</td><td class="alt">Free old, then hold new (may end with none)</td></tr>
     <tr><th>Flight keeps a backup deadline: +2 min</th><td>If an order dies, the flight frees its seats itself</td><td class="alt">Trust every order to release its seats</td></tr>
     <tr><th>At Pay: clock frozen, seats pinned, charge last</th><td>Money moves only once seats are safe: never a refund</td><td class="alt">Charge first, refund if booking fails</td></tr>
+    <tr><th>Pay is accepted once</th><td>A second Pay gets 409; the charge is keyed by order ID</td><td class="alt">Disable the button in the UI only</td></tr>
     <tr><th>10 s covers all 3 payment attempts</th><td>The user waits at most 10 s for an answer; Temporal retries inside it</td><td class="alt">10 s per attempt: up to 30 s wait</td></tr>
     <tr><th>Live updates over SSE</th><td>One-way, reconnects itself; the browser runs the countdown</td><td class="alt">WebSockets · browser polling</td></tr>
     <tr><th>Dev server saved to SQLite on a volume</th><td>start-dev is in-memory by default; the file survives restarts</td><td class="alt">Full Temporal cluster on Postgres</td></tr>
