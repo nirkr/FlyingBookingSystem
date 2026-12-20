@@ -44,16 +44,18 @@ figcaption{color:var(--soft);font-size:13px;margin-top:12px;max-width:80ch}
 /* hero */
 header.band{background:var(--card);border-top:0;border-bottom:1px solid var(--line)}
 .eyebrow{font-weight:600;color:var(--accent);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:clamp(16px,2.5vw,28px);align-items:start}
+.hero{display:block;max-width:1000px}
 .hero .map{background:var(--bg);box-shadow:none}
-.legend{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:18px 20px;font-size:14px}
-.legend h3{font-size:13px;margin:0 0 12px;color:var(--soft);text-transform:uppercase;letter-spacing:.06em}
-.legend dl{margin:0;display:grid;gap:14px}
-.legend dt{font-weight:650}
-.legend dd{margin:2px 0 0;color:var(--soft)}
-nav.scroll{display:flex;gap:8px;margin-top:22px;white-space:nowrap}
-nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line2);border-radius:999px;padding:6px 14px;font-weight:550;font-size:14px;flex:none;background:var(--card)}
-nav a:hover,nav a:focus-visible{border-color:var(--accent);color:var(--accent)}
+.ideas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+.ideas div{border-left:3px solid var(--accent);padding:2px 0 2px 14px;font-size:14px;color:var(--soft)}
+.ideas b{display:block;color:var(--ink);font-weight:650;margin-bottom:2px}
+.toc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:26px}
+.toc a{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);transition:border-color .15s,transform .15s}
+.toc a:hover,.toc a:focus-visible{border-color:var(--accent);transform:translateY(-2px)}
+.toc i{grid-row:span 2;font-style:normal;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;font-size:14px}
+.toc b{font-size:14.5px;font-weight:650}
+.toc span{font-size:12.5px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:900px){.ideas{grid-template-columns:minmax(0,1fr)}.toc{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* cards */
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
@@ -161,6 +163,8 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
 .matrix tbody th small{display:block;font-weight:400;color:var(--soft);font-size:12px}
 .matrix.slim{min-width:0}
 .matrix.one th,.matrix.one td{white-space:nowrap}
+.matrix .alt{background:var(--wash);color:var(--soft);border-left:1px solid var(--line2)}
+.matrix td.alt::before{content:"✕ ";color:var(--mag);font-weight:700}
 .matrix td.m{font-family:var(--mono);font-size:12.5px}
 .matrix td.v{font-weight:600;white-space:nowrap}
 .matrix tr.grp td{background:var(--sea);color:var(--accent);font-weight:650;font-size:11.5px;letter-spacing:.06em;padding-block:7px}
@@ -259,17 +263,19 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     </svg>
     <figcaption>The server and worker never talk to each other. Everything goes through Temporal, which writes every step to <code>temporal.db</code> before anything moves on.</figcaption>
    </figure>
-   <aside class="legend">
-    <h3>Three ideas</h3>
-    <dl>
-     <dt>Temporal is the database</dt><dd>No Postgres, no ORM. Seats and orders are workflow state; their event logs are the saved copy.</dd>
-     <dt>Worker = the code, Temporal = the memory</dt><dd>Kill the worker and nothing is lost: a new one replays the log and carries on.</dd>
-     <dt>One flight, one line</dt><dd>Every seat change for a flight goes through its single FlightWorkflow, one at a time. That is the double-booking guard.</dd>
-    </dl>
-   </aside>
+   
   </div>
-  <nav class="scroll" aria-label="Sections">
-   <a href="#req">1 Requirements</a><a href="#dec">2 Decisions</a><a href="#arch">3 Architecture</a><a href="#timers">4 Timers and waits</a><a href="#tests">5 Testing</a>
+  <div class="ideas">
+   <div><b>Temporal is the database</b><span>No Postgres, no ORM. Seats and orders are workflow state; their event logs are the saved copy.</span></div>
+   <div><b>Worker = code, Temporal = memory</b><span>Kill the worker and nothing is lost: a new one replays the log and carries on.</span></div>
+   <div><b>One flight, one line</b><span>Every seat change for a flight goes through its FlightWorkflow, one at a time. No double booking.</span></div>
+  </div>
+  <nav class="toc" aria-label="Sections">
+   <a href="#req"><i>1</i><b>Requirements</b><span>What the spec asks</span></a>
+   <a href="#dec"><i>2</i><b>Decisions</b><span>Choices and why</span></a>
+   <a href="#arch"><i>3</i><b>Architecture</b><span>Workflows, HTTP, deploy</span></a>
+   <a href="#timers"><i>4</i><b>Timers and waits</b><span>Seat hold and payment</span></a>
+   <a href="#tests"><i>5</i><b>Testing</b><span>Four layers, spec rules</span></a>
   </nav>
  </div>
 </header>
@@ -292,15 +298,15 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
   <h2><span class="no">2</span>Design decisions</h2>
   <p class="muted">The choices a reviewer is most likely to question. All of them: <code>docs/DECISIONS.md</code>.</p>
   <div class="scroll" style="margin-top:16px"><table class="matrix one">
-   <thead><tr><th>Decision</th><th>Why</th><th>Instead of</th></tr></thead>
+   <thead><tr><th>Decision</th><th>Why</th><th class="alt">Rejected alternative</th></tr></thead>
    <tbody>
-    <tr><th>One workflow per flight owns its seats</th><td>Updates run one at a time, so no double booking</td><td>DB row locks · Redis</td></tr>
-    <tr><th>A seat change is all-or-nothing</th><td>If any new seat is taken, the user keeps the old ones</td><td>Release old, then hold new</td></tr>
-    <tr><th>10 s is the total payment budget</th><td>User waits ≤ 10 s; Temporal retries 3× inside it</td><td>10 s per attempt (30 s wait)</td></tr>
-    <tr><th>Flight keeps a backup deadline (+2 min)</th><td>Frees seats if an order dies; never before the order's clock</td><td>Trust every order to release</td></tr>
-    <tr><th>Pin the hold at Pay, charge last</th><td>Seats can't expire mid-payment; nothing to refund</td><td>Charge first, refund on failure</td></tr>
-    <tr><th>Live updates over SSE</th><td>One-way, reconnects itself; browser runs the countdown</td><td>WebSockets · polling</td></tr>
-    <tr><th>Dev server saved to SQLite on a volume</th><td>start-dev is in-memory; this survives restarts</td><td>Full cluster on Postgres</td></tr>
+    <tr><th>One workflow per flight owns its seats</th><td>Its Updates run one at a time, so no double booking</td><td class="alt">Row locks in a DB · Redis locks</td></tr>
+    <tr><th>Changing seats is one swap</th><td>Old seats freed, new ones held in one step; clock restarts</td><td class="alt">Free old, then hold new (may end with none)</td></tr>
+    <tr><th>Flight keeps a backup deadline: +2 min</th><td>If an order dies, the flight frees its seats itself</td><td class="alt">Trust every order to release its seats</td></tr>
+    <tr><th>At Pay: clock frozen, seats pinned, charge last</th><td>Money moves only once seats are safe: never a refund</td><td class="alt">Charge first, refund if booking fails</td></tr>
+    <tr><th>10 s covers all 3 payment attempts</th><td>The user waits at most 10 s for an answer; Temporal retries inside it</td><td class="alt">10 s per attempt: up to 30 s wait</td></tr>
+    <tr><th>Live updates over SSE</th><td>One-way, reconnects itself; the browser runs the countdown</td><td class="alt">WebSockets · browser polling</td></tr>
+    <tr><th>Dev server saved to SQLite on a volume</th><td>start-dev is in-memory by default; the file survives restarts</td><td class="alt">Full Temporal cluster on Postgres</td></tr>
    </tbody>
   </table></div>
  </div>
@@ -312,13 +318,13 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
   <p class="muted">Four building blocks. The browser talks HTTP to the server; everything else goes through Temporal.</p>
   <div class="blocks">
    <div><b>Workflows</b><ul><li>OrderWorkflow: one per order</li><li>FlightWorkflow: one per flight</li><li>Hold all business state</li><li>Run one Update at a time</li></ul></div>
-   <div style="--c:var(--brown)"><b>Activities</b><ul><li>All outside calls live here</li><li>Payment, charge, confirmation</li><li>Calls into the flight</li><li>Retried by Temporal</li></ul></div>
-   <div style="--c:var(--ok)"><b>HTTP interfaces</b><ul><li>REST for actions</li><li>SSE for live state</li><li>Stateless server</li><li>Turns HTTP into Temporal calls</li></ul></div>
-   <div style="--c:var(--mag)"><b>Persistence</b><ul><li>Event histories in <code>temporal.db</code></li><li>The only thing on disk</li><li>Workflow state rebuilt by replay</li></ul></div>
+   <div style="--c:var(--brown)"><b>Activities</b><ul><li>The only code that does I/O</li><li>Payment gateway, notifier</li><li>Send Updates to FlightWorkflow (a workflow can't)</li><li>Retried by Temporal</li></ul></div>
+   <div style="--c:var(--ok)"><b>HTTP interfaces</b><ul><li>REST for user actions</li><li>SSE pushes live state</li><li>Server keeps no state</li><li>Each request = one Temporal call: start, Update or Query</li></ul></div>
+   <div style="--c:var(--mag)"><b>Persistence</b><ul><li>Event history per workflow, in <code>temporal.db</code></li><li>The only thing on disk</li><li>Replay: a worker re-runs the workflow code over the saved events and gets the same state back</li></ul></div>
   </div>
 
   <h3>3.1 Workflows</h3>
-  <p class="muted">OrderWorkflow owns one customer's journey and its 15-minute clock. FlightWorkflow owns one flight's seats. The order never touches seats directly; it asks the flight.</p>
+  <p class="muted">OrderWorkflow: one customer's booking and its 15-min clock. FlightWorkflow: one flight's seats. The order asks the flight; it never touches seats.</p>
   <div class="two" style="margin-top:18px">
    <div class="panel">
     <h3>OrderWorkflow <span class="muted mono">order-&lt;uuid&gt;</span></h3>
@@ -383,7 +389,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
   </div>
 
   <h3>3.2 Activities: how a workflow reaches the outside</h3>
-  <p class="muted">All six are called by OrderWorkflow. FlightWorkflow calls none: it only answers Updates. The flight calls go through an activity because a workflow can't send an Update to another workflow; an activity can, as a client.</p>
+  <p class="muted">All six are called by OrderWorkflow. Flight calls go through an activity because a workflow can't send an Update to another workflow.</p>
   <div class="scroll"><table class="matrix">
    <thead><tr><th>Activity</th><th>Calls</th><th>When</th><th>Retries</th><th>Why a retry is safe</th></tr></thead>
    <tbody>
@@ -420,30 +426,29 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
   <h3>3.4 Persistence</h3>
   <p class="muted">Only events are on disk. Everything else is rebuilt from them.</p>
   <figure class="map" style="margin:14px 0 20px;max-width:1000px">
-   <svg viewBox="0 0 1000 240" role="img" aria-label="Event histories on disk in temporal.db are replayed by the worker into workflow state in memory. The Go server asks that state twice a second with a Query and pushes changes over SSE to the browser, which draws them.">
+   <svg viewBox="0 0 1000 210" role="img" aria-label="temporal.db on disk is replayed into workflow state in worker memory. The Go server queries it every 500 ms and pushes changes over SSE to the browser.">
     <g fill="none" stroke="currentColor" stroke-width="2">
-     <path d="M30 80 v110 a90 16 0 0 0 180 0 v-110"/><ellipse cx="120" cy="80" rx="90" ry="16"/>
-     <rect x="300" y="62" width="220" height="140" stroke="var(--mag)"/>
-     <rect x="610" y="80" width="170" height="104"/>
-     <rect x="860" y="80" width="130" height="104"/>
-     <line x1="212" y1="135" x2="298" y2="135" marker-end="url(#ah)"/>
-     <line x1="522" y1="132" x2="608" y2="132" marker-end="url(#ah)"/>
-     <line x1="782" y1="132" x2="858" y2="132" marker-end="url(#ah)"/>
-     <path d="M410 60 V30 H120 V62" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+     <path d="M40 72 v86 a80 14 0 0 0 160 0 v-86"/><ellipse cx="120" cy="72" rx="80" ry="14"/>
+     <rect x="300" y="72" width="200" height="100" stroke="var(--mag)"/>
+     <rect x="600" y="72" width="160" height="100"/>
+     <rect x="850" y="72" width="140" height="100"/>
+     <line x1="202" y1="122" x2="298" y2="122" marker-end="url(#ah)"/>
+     <line x1="502" y1="122" x2="598" y2="122" marker-end="url(#ah)"/>
+     <line x1="762" y1="122" x2="848" y2="122" marker-end="url(#ah)"/>
+     <path d="M400 70 V30 H120 V56" marker-end="url(#ah)" stroke-dasharray="5 4"/>
     </g>
     <g font-size="15" font-weight="700" text-anchor="middle">
-     <text x="120" y="122">Event histories</text><text x="410" y="92">Workflow state</text><text x="695" y="108">Go server</text><text x="925" y="108">Browser</text>
+     <text x="120" y="120">temporal.db</text><text x="400" y="116">Workflow state</text><text x="680" y="116">Go server</text><text x="920" y="116">Browser</text>
+    </g>
+    <g font-size="13" text-anchor="middle" fill="var(--soft)">
+     <text x="120" y="140">disk</text><text x="400" y="138">worker memory</text><text x="680" y="138">no state</text><text x="920" y="138">screen</text>
     </g>
     <g font-size="13" text-anchor="middle">
-     <text x="120" y="144">temporal.db (SQLite)</text><text x="120" y="162">on a Docker volume</text><text x="120" y="180">the only thing on disk</text>
-     <text x="410" y="116">Go structs in the worker</text><text x="410" y="136">OrderState · FlightState</text><text x="410" y="156">in memory</text><text x="410" y="176">rebuilt by replay</text>
-     <text x="695" y="132">reads it twice a second</text><text x="695" y="150">sends JSON only</text><text x="695" y="168">when it changed</text>
-     <text x="925" y="132">draws seats</text><text x="925" y="150">and status;</text><text x="925" y="168">runs the countdown</text>
-     <text x="255" y="125">replay</text><text x="565" y="122">Query</text><text x="820" y="122">SSE</text>
-     <text x="265" y="22">every step the code takes is saved as a new event</text>
+     <text x="250" y="112">replay</text><text x="550" y="112">Query</text><text x="805" y="112">SSE</text>
+     <text x="260" y="22">every step is saved as an event</text>
     </g>
    </svg>
-   <figcaption>Disk holds facts that happened ("update accepted", "timer fired"), not the seat map. The seat map is what you get by replaying those facts through the workflow code.</figcaption>
+   
   </figure>
   <div class="narrow">
     <h4>Who holds what</h4>
@@ -460,12 +465,12 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    </div>
   <h4>What each step writes, and what replay does with it</h4>
   <div class="scroll narrow"><table class="matrix slim">
-   <thead><tr><th>Step</th><th>Written to history</th><th>On replay</th></tr></thead>
+   <thead><tr><th>Step</th><th>Saved in the history</th><th>On replay</th></tr></thead>
    <tbody>
-    <tr><th>Query <small>GetStatus, GetSeatMap</small></th><td>Nothing</td><td>Nothing to replay; it only reads memory</td></tr>
-    <tr><th>Update <small>UpdateSeats, Pay, ReplaceHold…</small></th><td>Accepted + completed, with its input. A rejected one writes nothing</td><td>The handler runs again, which is how the seat map is rebuilt</td></tr>
-    <tr><th>Activity <small>ChargeUser, ValidatePaymentCode…</small></th><td>Its final result, with the attempt number</td><td>Not run again: the saved result is reused, so no double charge</td></tr>
-    <tr><th>Timer <small>15-min hold, flight sweep</small></th><td>Started, then fired</td><td>Resumes at the same point; it fires even if no worker was up</td></tr>
+    <tr><th>Query <small>GetStatus, GetSeatMap</small></th><td>Nothing</td><td>Nothing to redo</td></tr>
+    <tr><th>Update <small>UpdateSeats, Pay, ReplaceHold…</small></th><td>The request and its result. A rejected one: nothing</td><td>The handler runs again on the same input, so the state comes back the same</td></tr>
+    <tr><th>Activity <small>ChargeUser, ValidatePaymentCode…</small></th><td>Its result</td><td>Not called again: the saved result is used, so no double charge</td></tr>
+    <tr><th>Timer <small>15-min hold, flight sweep</small></th><td>“Set for 15 min”, and later “went off”</td><td>Not waited again: “went off” is read back. Temporal fires timers even with no worker up</td></tr>
    </tbody>
   </table></div>
   <h4>What survives a restart</h4>
@@ -521,24 +526,13 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
  <div class="wrap">
   <h2><span class="no">4</span>Timers and waits</h2>
   <p class="muted">Two places where time decides the outcome: how long seats are held, and how long payment may take.</p>
-  <h3>4.1 Seat hold</h3>
-  <div class="scroll"><table class="matrix">
-   <thead><tr><th>Timer</th><th>Value</th><th>Rule</th></tr></thead>
-   <tbody>
-    <tr><th>Hold clock <small>expiresAt · OrderWorkflow</small></th><td class="v">15 min</td><td>Starts with the order, reset by every seat change, frozen at Pay. When it fires: EXPIRED, and the order releases its seats.</td></tr>
-    <tr><th>Flight backup <small>holdUntil · FlightWorkflow</small></th><td class="v">expiresAt + 2 min</td><td>A second deadline the flight keeps for each held seat, in case the order workflow dies and never releases it: the flight's own sweep frees the seat then. The 2 extra minutes keep it from firing before the order's clock. Removed (pinned) once Pay starts.</td></tr>
-   </tbody>
-  </table></div>
-
-  <h4>Why a held seat has two deadlines</h4>
+  <h3>4.1 Seat hold: two deadlines</h3>
   <ul class="why narrow">
-   <li><b>Order clock (<code>expiresAt</code>):</b> 15 min, reset on every seat change, frozen at Pay. When it fires, the order frees its own seats.</li>
-   <li><b>The problem:</b> if the order workflow dies or is terminated first, nobody frees them, and the seats stay held forever.</li>
-   <li><b>The fix:</b> every hold the order sends to the flight carries a second deadline, <code>holdUntil = expiresAt + 2 min</code>. The flight frees any seat whose <code>holdUntil</code> has passed, on its own.</li>
-   <li><b>Why +2 min:</b> the order's clock must always win. The margin leaves time for a Pay sent in the last second to pin the hold before the flight's backup could fire.</li>
-   <li><b>At Pay:</b> <code>holdUntil</code> is removed before any money moves, so the seats can't be lost mid-payment. The order then always ends by booking or freeing them.</li>
+   <li><b>Order clock <code>expiresAt</code>:</b> 15 min, restarts on every seat change, frozen at Pay. When it fires: EXPIRED, seats freed.</li>
+   <li><b>Flight backup <code>holdUntil = expiresAt + 2 min</code>:</b> if the order workflow died, the flight frees the seats itself.</li>
+   <li><b>Why +2 min:</b> the order's clock always fires first; the backup only catches orders that died.</li>
+   <li><b>At Pay:</b> the backup is removed, so seats can't be lost mid-payment.</li>
   </ul>
-  <p class="muted" style="margin-top:14px">Example: seats picked at 10:00, changed at 10:05 (both deadlines move), Pay at 10:19 (the order clock stops and the flight's deadline is removed).</p>
   <figure class="map narrow" style="margin-top:14px">
    <svg viewBox="0 0 900 250" role="img" aria-label="Timeline from 10:00 to 10:25. The order picks a seat at 10:00 and changes it at 10:05, which resets both clocks: the order's expiresAt to 10:20 and the flight's holdUntil to 10:22. At 10:19 the user pays: the order clock freezes and the flight hold is pinned with no deadline.">
     <g stroke="currentColor" stroke-width="2" fill="none">
@@ -569,21 +563,12 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     <path d="M720 186 H780" stroke="currentColor" stroke-width="1.5" marker-start="url(#ah)" marker-end="url(#ah)"/>
     <text x="788" y="190" font-size="13">+2 min grace</text>
    </svg>
+     <figcaption>Example: seats picked at 10:00, changed at 10:05 (both deadlines move), Pay at 10:19.</figcaption>
   </figure>
 
 
-  <h3>4.2 Payment</h3>
-  <div class="scroll"><table class="matrix">
-   <thead><tr><th>Timer</th><th>Value</th><th>Rule</th></tr></thead>
-   <tbody>
-    <tr><th>ScheduleToClose</th><td class="v">10 s</td><td>Total: 10 s across all attempts, including waits</td></tr>
-    <tr><th>StartToClose</th><td class="v">3 s</td><td>Per attempt; a hang counts as a failed attempt</td></tr>
-    <tr><th>Retry policy</th><td class="v">3 attempts, 500 ms apart</td><td>Fixed interval (backoff 1.0)</td></tr>
-    <tr><th>Gateway</th><td class="v">1 s, 15% decline</td><td><code>00000</code> always declines (~4 s) · <code>99999</code> hangs (~10 s)</td></tr>
-   </tbody>
-  </table></div>
-  <h4>Attempts inside the 10 s budget</h4>
-  <p class="muted">Time 0 is when ValidatePaymentCode is scheduled, after the hold is pinned. Temporal runs the retries; workflow code only sees the final result.</p>
+  <h3>4.2 Payment: 3 attempts in 10 s</h3>
+  <p class="muted">Each attempt gets 3&nbsp;s; retries wait 500&nbsp;ms; all of it must end within 10&nbsp;s. The gateway answers in 1&nbsp;s and declines 15% of attempts.<br>Temporal runs the retries; the workflow only sees the final result.</p>
   <figure class="map narrow" style="margin-top:14px">
    <svg viewBox="0 0 900 250" role="img" aria-label="Payment attempts on a 0 to 10 second axis. Code 12345: one 1-second attempt, approved. Code 00000: three 1-second attempts with 500 ms waits, all declined, PAYMENT_FAILED at about 4 seconds. Code 99999: two attempts cut at 3 seconds each, then a third cut by the 10-second total budget, PAYMENT_FAILED at 10 seconds.">
     <g stroke="var(--line)" stroke-width="1">
@@ -661,20 +646,20 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const orderRows = [
- ["query","GetStatus","Returns OrderState","to the server, for GET and SSE"],
- ["update","UpdateSeats","Validator: order open, seats not empty. Runs FlightReplaceHold, then sets SEATS_HELD and a new expiresAt","to FlightWorkflow's seats, through an activity"],
- ["update","Pay","Validator: exactly 5 digits and SEATS_HELD. Sets PAYING and freezes the clock; returns at once","to its own main loop, which runs the payment"],
- ["update","Cancel","Validator: CREATED or SEATS_HELD. Releases the seats, then returns CANCELLED","to FlightWorkflow's seats"],
- ["timer","Hold timer","expiresAt: 15 minutes, restarted on every seat change. When it fires: EXPIRED, then FlightReleaseSeats","to FlightWorkflow's seats"],
- ["loop","Payment","Pin the hold (ReplaceHold, no deadline) → ValidatePaymentCode → ChargeUser → FlightConfirmSeats → SendConfirmation. Money moves last, so nothing needs undoing","to the flight, the gateway, then the flight"]
+ ["query","GetStatus","Current order state","server (GET, SSE)"],
+ ["update","UpdateSeats","Holds the new seats, restarts the 15-min clock","FlightWorkflow"],
+ ["update","Pay","5-digit check, clock frozen, payment starts","main loop"],
+ ["update","Cancel","Frees the seats → CANCELLED","FlightWorkflow"],
+ ["timer","Hold timer","Fires after 15 min → EXPIRED, seats freed","FlightWorkflow"],
+ ["loop","Payment","Pin hold → check code → charge → book → confirm","gateway, flight"]
 ];
 const flightRows = [
- ["query","GetSeatMap","Returns FlightState: every seat plus version","to the server, for the live seat map"],
- ["update","ReplaceHold","Validator CheckHold: an unknown or taken seat rejects the whole request. Handler sets this order's full seat set in one step","its own seat map"],
- ["update","ConfirmSeats","The order's HELD seats become BOOKED. Already booked counts as success, so retries are safe","its own seat map"],
- ["update","ReleaseSeats","The order's seats become AVAILABLE; other orders untouched","its own seat map"],
- ["timer","Sweep","Sleeps until the nearest holdUntil, then frees holds past it. Pinned holds are skipped","backup for orders that died"],
- ["loop","ContinueAsNew","When Temporal suggests the history is long, waits for handlers to finish and restarts with the seat map as input","a fresh, short history"]
+ ["query","GetSeatMap","Every seat, plus a version","server (GET, SSE)"],
+ ["update","ReplaceHold","Sets an order's whole seat set; one taken seat rejects all","seat map"],
+ ["update","ConfirmSeats","HELD → BOOKED; a repeat is a no-op","seat map"],
+ ["update","ReleaseSeats","Frees one order's seats","seat map"],
+ ["timer","Sweep","Frees holds past holdUntil; skips pinned ones","backup"],
+ ["loop","ContinueAsNew","Restarts with the seat map when history grows long","short history"]
 ];
 const kinds = {query:"Query",update:"Update",timer:"Timer",loop:"Loop"};
 const rowsHtml = rs => rs.map(([k,n,d,t]) => `<div class="row"><span class="chip k-${k}">${kinds[k]}</span><div><b>${esc(n)}</b> · ${esc(d)}</div><span class="to">→ ${esc(t)}</span></div>`).join("");
@@ -776,7 +761,7 @@ function draw() {
 }
 draw(); label();
 
-const cols = ["Worker crash","Temporal restart","Server restart"];
+const cols = ["Worker crash","Temporal server crash","Go server crash"];
 const K = "kept", R = "rebuilt", X = "lost";
 const matrix = [
  ["Events · timers","temporal.db on the volume",[K,K,K]],
