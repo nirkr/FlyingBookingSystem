@@ -3,7 +3,7 @@ import { test as base, expect, type APIRequestContext, type Browser, type Locato
 export { expect };
 
 export const demo = !!process.env.DEMO;
-const [screenW, screenH] = (process.env.DEMO_SCREEN ?? "1512x982").split("x").map(Number);
+const [screenW, screenH] = (process.env.DEMO_SCREEN ?? "1512x982").split("x").map(Number); // used only when DEMO_SCREEN is set
 const TEMPORAL_UI = process.env.TEMPORAL_UI ?? "http://localhost:8233";
 // Pause after each banner in demo mode so the audience can read it.
 const DEMO_PAUSE_MS = Number(process.env.DEMO_PAUSE_MS ?? 800);
@@ -50,7 +50,7 @@ export class Traveller {
   orderId: string | null = null;
   private steps = 0;
 
-  // title and checks come from the test: its name and its "checks" annotation (what it proves, in plain words).
+  // title and checks come from the test: its name and its "checks" annotation (short lines, one per bullet).
   constructor(readonly page: Page, readonly name: string, private readonly title: string, private readonly checks = "") {
     page.on("response", async (res) => {
       if (res.request().method() === "POST" && res.url().endsWith("/api/orders") && res.ok()) {
@@ -84,13 +84,16 @@ export class Traveller {
       const root = w.__e2eBanner;
       if (!root.childElementCount) root.innerHTML = `<style>
         .c{width:min(380px,calc(100vw - 24px));background:rgba(15,23,42,.93);color:#fff;font:13px/1.4 system-ui,sans-serif;padding:10px 13px;border-radius:9px;box-shadow:0 4px 16px rgba(0,0,0,.3);border-left:4px solid #f59e0b;animation:up .35s ease-out}
-        .h{font-weight:700}.g{opacity:.72;margin-top:2px}.g:empty{display:none}
+        .h{font-weight:700}.g{opacity:.78;margin:4px 0 0;padding-left:16px}.g:empty{display:none}.g li{margin:1px 0}
         .n{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.15)}
         .w{color:#fbbf24;font-size:12px;font-weight:600}.a{font-weight:600;font-size:14px;animation:in .35s ease-out}
         @keyframes up{from{opacity:0;transform:translateY(10px)}}@keyframes in{from{opacity:0;transform:translateX(-8px)}}
-        </style><div class="c"><div class="h"></div><div class="g"></div><div class="n"><div class="w"></div><div class="a"></div></div></div>`;
+        </style><div class="c"><div class="h"></div><ul class="g"></ul><div class="n"><div class="w"></div><div class="a"></div></div></div>`;
       const set = (c: string, t: string) => { root.querySelector(`.${c}`)!.textContent = t; };
-      set("h", head); set("g", goal); set("w", who);
+      set("h", head); set("w", who);
+      // checks: one line per bullet.
+      const g = root.querySelector(".g")!;
+      g.replaceChildren(...goal.split("\n").filter(Boolean).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
       // Replace the action node so its slide-in plays on every step.
       const a = root.querySelector(".a")!, fresh = a.cloneNode() as HTMLElement;
       fresh.textContent = text; a.replaceWith(fresh);
@@ -224,14 +227,24 @@ export class Traveller {
 
 type Open = (name: string, slot?: Slot) => Promise<Traveller>;
 
-// placeWindow puts a headed window on the left/right half (or full width) of the screen.
+// placeWindow puts a headed window on the left/right half (or full width) of one screen.
+// The screen is measured once from the first window (DEMO_SCREEN=WxH overrides), so every window splits the same display.
+type Area = { left: number; top: number; width: number; height: number };
+let area: Area | undefined;
 async function placeWindow(page: Page, slot: Slot) {
-  const half = Math.floor(screenW / 2);
-  const left = slot === "right" ? half : 0;
-  const width = slot === "full" ? screenW : half;
+  area ??= process.env.DEMO_SCREEN
+    ? { left: 0, top: 0, width: screenW, height: screenH }
+    : await page.evaluate(() => {
+      const s = screen as Screen & { availLeft: number; availTop: number };
+      return { left: s.availLeft, top: s.availTop, width: s.availWidth, height: s.availHeight };
+    });
+  const half = Math.floor(area.width / 2);
+  const left = area.left + (slot === "right" ? half : 0);
+  const width = slot === "full" ? area.width : half;
   const cdp = await page.context().newCDPSession(page);
   const { windowId } = await cdp.send("Browser.getWindowForTarget");
-  await cdp.send("Browser.setWindowBounds", { windowId, bounds: { left, top: 0, width, height: screenH, windowState: "normal" } });
+  await cdp.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } });
+  await cdp.send("Browser.setWindowBounds", { windowId, bounds: { left, top: area.top, width, height: area.height } });
 }
 
 // Demo mode only: a visible cursor that reaches each target before the action happens.

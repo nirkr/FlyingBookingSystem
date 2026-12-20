@@ -30,7 +30,7 @@ function declines(trace: string[]): { attempts: number; declines: number; ok: bo
   throw new Error(`no ValidatePaymentCode outcome in trace: ${trace.join(" | ")}`);
 }
 
-test(`R-04 · Gateway declines about 15% of attempts`, { annotation: { type: "checks", description: "API only, no browser. Pays 40 orders with 12345 across 8 flights and counts declined attempts in each history. The observed rate must sit in a loose 2–35% band." } }, async ({ request }) => {
+test(`R-04 · Payment gateway: declines about 15% of attempts`, { annotation: { type: "checks", description: "API only, no browser\n40 payments with 12345\nDecline rate within 2–35%" } }, async ({ request }) => {
   // Spread over flights: each FlightWorkflow applies its seat updates one at a time.
   const flights = await Promise.all(Array.from({ length: FLIGHTS }, () => randomFlight(request)));
   const slots = (await Promise.all(flights.map(async (f) => (await freeSeats(request, f.id, PER_FLIGHT)).map((seat) => ({ flightId: f.id, seat })))))

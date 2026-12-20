@@ -1,6 +1,6 @@
 import { expect, freeSeats, orderState, randomFlight, test } from "../kit";
 
-test("J4 · Double Pay and page refresh are safe", { annotation: { type: "checks", description: "Alice double-clicks Pay and a second tab pays too: only one payment is accepted, so one charge. After a page refresh the seat is still booked." } }, async ({ open, request }) => {
+test("J4 · Double payment: double click, second tab and refresh charge once", { annotation: { type: "checks", description: "Double-click Pay + a second tab\nOnly one charge\nStill booked after refresh, can't cancel" } }, async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice");
@@ -32,8 +32,9 @@ test("J4 · Double Pay and page refresh are safe", { annotation: { type: "checks
     await alice.page.reload();
     await alice.selectFlight(flight);
   });
-  await alice.step(`${seat} shows booked; order still CONFIRMED`, async () => {
+  await alice.step(`${seat} shows booked; order still CONFIRMED, cancel rejected (409)`, async () => {
     await expect(alice.seat(seat)).toBeDisabled();
     expect((await orderState(request, alice.orderId!)).status).toBe("CONFIRMED");
+    expect((await request.post(`/api/orders/${alice.orderId}/cancel`)).status()).toBe(409);
   });
 });

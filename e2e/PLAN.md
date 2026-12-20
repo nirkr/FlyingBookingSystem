@@ -17,11 +17,11 @@ One test per business rule; real-time status is proven inside J1. Browser tests 
 |---|---|---|---|
 | R-01 | 5-digit code | API: 9 bad codes (4/6 digits, letter, empty, spaces, sign, full-width, number), then `12345` | Each 400, order still `SEATS_HELD`; only `12345` reaches `ValidatePaymentCode` |
 | R-02 | 3 attempts | Browser, pay `00000` | Attempts 1–3 declined, `failed for good (attempt 3)`; `PAYMENT_FAILED`; seat `AVAILABLE` |
-| R-03 | 10 s timeout | Browser, pay `99999` | Attempts cut at 3 s (StartToClose), gives up at ~10 s (ScheduleToClose); server clock 9.5–10.8 s |
+| R-03 | 10 s timeout | Browser, 9 s hold, pay `99999` with ~5 s left | Attempts cut at 3 s (StartToClose), gives up at ~10 s (ScheduleToClose); server clock 9.5–10.8 s. Mid-payment: seat change and cancel get 409; the hold deadline passes with no expiry |
 | R-04 | 15% failure | API: 40 orders, pay `12345`, attempts read from each trace | Decline rate per attempt in 2–35%; observed rate printed |
-| R-05 | Hold auto-release | Browser, 6 s hold; Bob watches | `EXPIRED`; seat frees live on Bob's map; Bob holds it |
+| R-05 | Hold auto-release | Browser, 6 s hold; Bob watches | `EXPIRED`; seat frees live on Bob's map; Bob holds it; paying or re-holding the expired order gets 409 |
 | R-06 | Timer refresh | Browser, 8 s hold; change seat halfway | Still held past the first deadline; `EXPIRED` at the new one |
-| R-07 | Seat inventory | API: 12 orders race one seat | One 200, 11 × 409; seat held by the winner |
+| R-07 | Seat inventory | API: 12 orders race one seat; 9 orders race overlapping seat pairs | One 200, 11 × 409; seat held by the winner. Pairs: one order gets both seats, the rest hold nothing (all or nothing) |
 
 ## E2E: journeys
 
@@ -32,8 +32,8 @@ Stories that cross rules or need a real UI. They run on seeded flights (`make se
 | J1 | Family of 3 books seats side by side | Happy path: countdown ~15:00, total = 3 × fare, confirmation code, seats `BOOKED`; also the real-time status rule: countdown ticks, PAYING, booking over SSE with no reload |
 | J2 | Two travellers race for the last window seats | The loser sees "just taken" live and recovers with another seat |
 | J3 | Start over with seats held | Keep my seats / Release: `CANCELLED`, seat frees at once on another window |
-| J4 | Double-click Pay, a second Pay, then reload | One charge (one 202, then 409); booking survives a reload |
-| J5 | Worker stopped while paying (opt-in) | Temporal keeps the order; it confirms after the worker restarts |
+| J4 | Double-click Pay, a second Pay, then reload | One charge (one 202, then 409); booking survives a reload; cancelling a confirmed order gets 409 |
+| J5 | Worker stopped while paying (runs last, alone) | Temporal keeps the order; it confirms after the worker restarts |
 
 ## What the unit and workflow layers own
 

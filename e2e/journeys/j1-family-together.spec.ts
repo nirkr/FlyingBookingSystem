@@ -2,7 +2,7 @@ import { expect, orderState, seatStatus, test } from "../kit";
 import { seatsTogether, seededFlight } from "./helpers";
 
 // Also proves spec rule "real-time status" (was R-08): live countdown, PAYING, final status over SSE, no reload.
-test("J1 · Family of three books seats together and pays", { annotation: { type: "checks", description: "Happy path end to end on a partly booked flight: 3 passengers pick seats side by side, the total is 3 × fare and payment succeeds. Along the way the countdown ticks by itself, Pay shows Processing payment, and the booking arrives over SSE with no page reload." } }, async ({ open, request }) => {
+test("J1 · Happy path: family of 3 books seats together, status updates live", { annotation: { type: "checks", description: "3 seats side by side, total 3 × fare\nCountdown ticks live\nPay → Processing payment\nBooked via live updates, no reload" } }, async ({ open, request }) => {
   const flight = await seededFlight(request);
   const seats = await seatsTogether(request, flight.id, 3);
   const mom = await open("The Cohens");

@@ -3,7 +3,7 @@ import { expect, freeSeats, randomFlight, test } from "../kit";
 
 const compose = (cmd: string) => execSync(`docker compose ${cmd}`, { cwd: `${__dirname}/../..`, stdio: "ignore" });
 
-test("J5 · Order survives a worker outage", { annotation: { type: "checks", description: "Stops the worker container, then Alice pays. The payment waits in Temporal; when the worker starts again the order completes as CONFIRMED. Nothing is lost." } }, async ({ open, request }) => {
+test("J5 · Durability: order completes after a worker outage", { annotation: { type: "checks", description: "Worker stopped, Alice pays\nPayment waits in Temporal\nWorker back → CONFIRMED" } }, async ({ open, request }) => {
   test.skip(!process.env.E2E_WORKER_OUTAGE, "opt-in: npm run outage (stops the shared worker)");
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);

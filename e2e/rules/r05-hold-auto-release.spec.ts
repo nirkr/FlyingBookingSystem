@@ -1,10 +1,10 @@
 import { demo, expect, freeSeats, orderState, randomFlight, seatStatus, test } from "../kit";
-import { traceTexts } from "./api";
+import { holdSeats, pay, traceTexts } from "./api";
 
 // 15 min in the spec; the API accepts holdSeconds (min 5), injected into the UI's POST /api/orders.
 const HOLD = demo ? 10 : 6;
 
-test(`R-05 · Held seat is released when the hold expires (15 min → ${HOLD} s)`, { annotation: { type: "checks", description: "Alice holds a seat and does nothing. When the shortened hold runs out the order is EXPIRED, and Bob, in a second window, sees the seat free up live and takes it." } }, async ({ open, request }) => {
+test(`R-05 · Seat hold: expires and frees the seat (15 min → ${HOLD} s)`, { annotation: { type: "checks", description: "Alice holds a seat and waits\nHold ends → EXPIRED\nBob sees it free live and takes it\nExpired order can't pay or re-hold (409)" } }, async ({ open, request }) => {
   const flight = await randomFlight(request);
   const [seat] = await freeSeats(request, flight.id, 1);
   const alice = await open("Alice", "left");
@@ -28,6 +28,10 @@ test(`R-05 · Held seat is released when the hold expires (15 min → ${HOLD} s)
   await bob.step(`${seat} frees up live`, () => expect(bob.seat(seat)).toBeEnabled());
   expect((await orderState(request, alice.orderId!)).status).toBe("EXPIRED");
   expect(await seatStatus(request, flight.id, seat)).toBe("AVAILABLE");
+  await alice.step("Too late: paying or re-holding the expired order → 409", async () => {
+    expect((await pay(request, alice.orderId!, "12345")).status()).toBe(409);
+    expect((await holdSeats(request, alice.orderId!, [seat])).status()).toBe(409);
+  });
   await bob.pickSeats([seat]);
   await bob.holdAndContinue();
 });
