@@ -49,7 +49,7 @@ test("S-03 · Payment timeout: gives up after 10 seconds in total", { annotation
     const starts = [1, 2, 3].map((n) => at(new RegExp(`ValidatePaymentCode attempt ${n} running`)));
     for (const gap of [starts[1] - starts[0], starts[2] - starts[1]]) {
       expect(gap).toBeGreaterThan(3000);
-      // Scheduling latency under parallel load (S-05 runs alongside) can add a few hundred ms.
+      // Scheduling latency under parallel load (S-07 runs alongside) can add a few hundred ms.
       expect(gap).toBeLessThan(4500);
     }
     const total = at(/ValidatePaymentCode gave up/) - starts[0];
@@ -60,8 +60,8 @@ test("S-03 · Payment timeout: gives up after 10 seconds in total", { annotation
   expect(trace.filter((t) => t.startsWith("ValidatePaymentCode"))).toEqual([
     "ValidatePaymentCode gave up after attempt 3: timed out (ScheduleToClose)",
   ]);
-  await alice.step("Hold deadline passed during payment, yet no expiry: the outcome is the payment's", () =>
-    { expect(trace.filter((t) => t.startsWith("Hold timer fired"))).toEqual([]); return Promise.resolve(); });
+  await alice.step("Hold deadline passed during payment, yet no expiry: the outcome is the payment's", async () =>
+    expect(trace.filter((t) => t.startsWith("Hold timer fired"))).toEqual([]));
   expect((await orderState(request, alice.orderId!)).status).toBe("PAYMENT_FAILED");
   expect(await seatStatus(request, flight.id, seat)).toBe("AVAILABLE");
 });

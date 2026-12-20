@@ -1,25 +1,9 @@
-import { expect, freeSeats, randomFlight, test } from "../kit";
+import { expect, freeSeats, orderState, randomFlight, test } from "../kit";
 import { holdSeats, newOrder, pay, traceTexts } from "./api";
 
 const FLIGHTS = 5;
 const PER_FLIGHT = 2;
 const ORDERS = FLIGHTS * PER_FLIGHT;
-// In flight at once: enough to finish fast, few enough not to starve the browser tests running beside it.
-const CONCURRENCY = 10;
-
-// pool maps xs with at most n calls running at a time.
-async function pool<T, R>(xs: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = [];
-  let next = 0;
-  await Promise.all(Array.from({ length: n }, async () => {
-    while (next < xs.length) {
-      const i = next++;
-      out[i] = await fn(xs[i]);
-    }
-  }));
-  return out;
-}
-
 // Declines per order, read from history: succeeded on attempt N → N-1 declines; failed for good → 3.
 function declines(trace: string[]): { attempts: number; declines: number; ok: boolean } {
   for (const t of trace) {
@@ -36,15 +20,14 @@ test(`S-07 · Payment gateway: declines about 15% of attempts (API)`, { annotati
   const slots = (await Promise.all(flights.map(async (f) => (await freeSeats(request, f.id, PER_FLIGHT)).map((seat) => ({ flightId: f.id, seat })))))
     .flat().filter((s, i, all) => all.findIndex((o) => o.flightId === s.flightId && o.seat === s.seat) === i);
 
-  const results = await pool(slots, CONCURRENCY, async ({ flightId, seat }) => {
+  const results = await Promise.all(slots.map(async ({ flightId, seat }) => {
     const order = await newOrder(request, flightId);
     expect((await holdSeats(request, order, [seat])).status()).toBe(200);
     expect((await pay(request, order, "12345")).status()).toBe(202);
     const r = declines(await traceTexts(request, order));
-    const { status } = await (await request.get(`/api/orders/${order}`)).json();
-    expect(status).toBe(r.ok ? "CONFIRMED" : "PAYMENT_FAILED");
+    expect((await orderState(request, order)).status).toBe(r.ok ? "CONFIRMED" : "PAYMENT_FAILED");
     return r;
-  });
+  }));
 
   const attempts = results.reduce((n, r) => n + r.attempts, 0);
   const declined = results.reduce((n, r) => n + r.declines, 0);

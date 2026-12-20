@@ -1,7 +1,6 @@
 import type { Flight } from "./types";
 
-// Test-only entry: the Playwright kit stores a held order here so a payment test can open on the payment step.
-// Users never set it; for them a refresh still starts at search (docs/DECISIONS.md #20).
+// Test-only entry: e2e payment tests store a held order here to open on the payment step; users never set it.
 export interface E2EResume {
   flight: Flight;
   orderId: string;

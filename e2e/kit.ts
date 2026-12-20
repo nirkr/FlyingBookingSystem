@@ -1,4 +1,5 @@
 import { test as base, expect, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
+import { holdSeats, newOrder } from "./spec/api";
 
 export { expect };
 
@@ -23,9 +24,6 @@ const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 const shiftDay = (day: string, n: number) => isoDate(new Date(Date.parse(day) + n * 86_400_000));
 // cardDay matches the flight card's date (web/src/format.ts day()).
 const cardDay = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
-// Search form date labels.
-const DATE_FROM = "Earliest departure";
-const DATE_UNTIL = "Latest departure";
 const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
 // randomFlight picks a random future flight so reruns don't meet persisted seat state.
@@ -114,8 +112,7 @@ export class Traveller {
     }, [this.title, this.checks, who, text] as const);
   }
 
-  // stopwatch: a clock card at the top left. The big clock runs from the Pay click to the outcome screen (browser time).
-  // Rows stamp trace lines (marks: [text to find, label]) in server time, measured from the trace line `from`.
+  // stopwatch: a top-left clock from the Pay click to the outcome; rows stamp trace lines in server time since `from`.
   async stopwatch(title: string, limit: number, from: string, marks: [string, string][]) {
     await this.page.evaluate(([title, limit, from, marks]) => {
       const host = document.createElement("div");
@@ -201,8 +198,8 @@ export class Traveller {
       const p = this.page;
       await p.getByRole("combobox", { name: "From", exact: true }).selectOption(flight.origin);
       await p.getByRole("combobox", { name: "To", exact: true }).selectOption(flight.destination);
-      await p.getByLabel(DATE_FROM).fill(from);
-      await p.getByLabel(DATE_UNTIL).fill(until);
+      await p.getByLabel("Earliest departure").fill(from);
+      await p.getByLabel("Latest departure").fill(until);
       await p.getByRole("combobox", { name: "Passengers" }).selectOption(String(passengers));
       // A changed query refetches: wait for it so a stale list (other days) can't be clicked.
       const search = p.getByRole("button", { name: /search flights/i });
@@ -276,14 +273,11 @@ export class Traveller {
     });
   }
 
-  // openAtPayment skips the booking screens: it holds the seat through the API, then opens the app on the payment step
-  // through the app's test-only entry (web/src/e2eResume.ts), with the trace panel open.
+  // openAtPayment holds the seat via the API, then opens the app on the payment step (web/src/e2eResume.ts) with the trace open.
   async openAtPayment(request: APIRequestContext, flight: Flight, seat: string, holdSeconds?: number) {
     await this.step(`Setup via API: order on ${flight.number}, seat ${seat} held${holdSeconds ? ` (hold ${holdSeconds} s)` : ""}`, async () => {
-      const res = await request.post("/api/orders", { data: { flightId: flight.id, holdSeconds } });
-      expect(res.status()).toBe(201);
-      this.track((await res.json()).orderId);
-      expect((await request.put(`/api/orders/${this.orderId}/seats`, { data: { seats: [seat] } })).status()).toBe(200);
+      this.track(await newOrder(request, flight.id, holdSeconds));
+      expect((await holdSeats(request, this.orderId!, [seat])).status()).toBe(200);
     });
     await this.step("Open the app straight on the payment step", async () => {
       await this.page.addInitScript((v) => sessionStorage.setItem("e2e-resume", v), JSON.stringify({ flight, orderId: this.orderId }));
