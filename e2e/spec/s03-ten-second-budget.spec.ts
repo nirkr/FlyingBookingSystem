@@ -13,6 +13,11 @@ test("S-03 · Payment timeout: gives up after 10 seconds in total", { annotation
   await alice.openAtPayment(request, flight, seat, HOLD);
   await alice.step(`Wait until the ${HOLD} s hold has ${PAY_AT_LEFT} s left, so it runs out mid-payment`, () =>
     expect.poll(() => alice.holdSecondsLeft(), { timeout: HOLD * 1000 }).toBeLessThanOrEqual(PAY_AT_LEFT));
+  await alice.stopwatch("Payment clock, from the Pay click", 10, "ValidatePaymentCode attempt 1 running", [
+    ["attempt 1 failed: timed out", "Attempt 1 cut (3 s limit)"],
+    ["attempt 2 failed: timed out", "Attempt 2 cut (3 s limit)"],
+    ["gave up after attempt 3", "Gave up (10 s budget)"],
+  ]);
   await alice.pay("99999");
   // Clock from the Pay click to the failed screen, measured beside the steps below so their demo pauses don't count.
   const t0 = Date.now();

@@ -67,7 +67,7 @@ E2E tests, one per spec requirement: browser tests first, API-only tests last. H
 |---|---|---|
 | S-01 | Order, success, live status | Family of 3 books seats together; countdown ticks, Processing payment, booked over SSE with no reload; a paid order can't be paid or cancelled again |
 | S-02 | 3 retries | Code `00000`: attempts 1, 2, 3 declined in the trace, then PAYMENT_FAILED, seat freed |
-| S-03 | 10 s timeout | Code `99999`: each attempt cut at 3 s, gives up at ~10 s; no expiry, seat change or cancel mid-payment |
+| S-03 | 10 s timeout | Code `99999`, with a stopwatch on screen: each attempt cut at 3 s, gives up at 10 s; no expiry, seat change or cancel mid-payment |
 | S-04 | 15-min hold, refresh, auto-release | Alice changes seat halfway: the timer restarts, still held past the first deadline; then EXPIRED, and Bob sees the seat free live and takes it |
 | S-05 | Seat inventory | Bob picks a seat, Alice holds it first; Bob is told live it was just taken; Alice starts over, the seat frees live, Bob holds it |
 | S-06 | 5-digit code (API) | 9 bad codes get 400 and never reach the gateway; `12345` goes through |

@@ -114,6 +114,77 @@ export class Traveller {
     }, [this.title, this.checks, who, text] as const);
   }
 
+  // stopwatch: a clock card at the top left. The big clock runs from the Pay click to the outcome screen (browser time).
+  // Rows stamp trace lines (marks: [text to find, label]) in server time, measured from the trace line `from`.
+  async stopwatch(title: string, limit: number, from: string, marks: [string, string][]) {
+    await this.page.evaluate(([title, limit, from, marks]) => {
+      const host = document.createElement("div");
+      host.style.cssText = "position:fixed;left:16px;top:76px;z-index:2147483647;pointer-events:none";
+      document.body.appendChild(host);
+      const root = host.attachShadow({ mode: "closed" });
+      const scale = limit * 1.2;
+      root.innerHTML = `<style>
+        .c{width:270px;background:rgba(15,23,42,.95);color:#fff;font:13px/1.4 system-ui,sans-serif;padding:12px 14px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);border-left:4px solid #38bdf8}
+        .h{font-weight:700;opacity:.85}.t{font:700 34px/1.1 ui-monospace,monospace;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+        .t.over{color:#f87171}.t.done{color:#fbbf24}.s{font-size:12px;opacity:.7;margin-bottom:8px}
+        .bar{position:relative;height:8px;background:rgba(255,255,255,.14);border-radius:4px;margin-bottom:20px}
+        .bar i{position:absolute;left:0;top:0;bottom:0;background:#38bdf8;border-radius:4px}
+        .bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:#f87171}
+        .bar u{position:absolute;top:12px;transform:translateX(-50%);font-size:11px;text-decoration:none;color:#fca5a5}
+        .k{font-size:11px;opacity:.6;margin-bottom:3px}
+        ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;opacity:.4;padding:2px 0}
+        li.on{opacity:1}li span{font-family:ui-monospace,monospace;font-weight:700}
+        </style><div class="c"><div class="h"></div><div class="t">0.0 s</div><div class="s">waits for the Pay click</div>
+        <div class="bar"><i></i><b style="left:${(100 * limit) / scale}%"></b><u style="left:${(100 * limit) / scale}%">${limit} s</u></div>
+        <div class="k">Server time, from the first attempt</div><ul></ul></div>`;
+      root.querySelector(".h")!.textContent = title;
+      const clock = root.querySelector<HTMLElement>(".t")!, status = root.querySelector<HTMLElement>(".s")!, fill = root.querySelector<HTMLElement>(".bar i")!;
+      const rows = marks.map(([, label]) => {
+        const li = document.createElement("li");
+        li.innerHTML = "<em></em><span>–</span>";
+        li.querySelector("em")!.textContent = label;
+        root.querySelector("ul")!.appendChild(li);
+        return li;
+      });
+      let t0 = 0, done = false;
+      const secs = () => (performance.now() - t0) / 1000;
+      const show = (s: number) => {
+        clock.textContent = `${s.toFixed(1)} s`;
+        clock.classList.toggle("over", s > limit);
+        fill.style.width = `${Math.min(100, (100 * s) / scale)}%`;
+      };
+      const frame = () => { if (!done) { show(secs()); requestAnimationFrame(frame); } };
+      document.addEventListener("click", (e) => {
+        if (t0 || !(e.target as Element).closest("button")?.textContent?.startsWith("Pay ")) return;
+        t0 = performance.now();
+        status.textContent = "running";
+        frame();
+      }, true);
+      // Trace rows read "HH:MM:SS.mmm text"; ms of day is enough within one payment.
+      const ms = (t: string) => { const [h, m, sec] = t.split(":").map(Number); return ((h * 60 + m) * 60 + sec) * 1000; };
+      const seen = marks.map(() => false);
+      const poll = setInterval(() => {
+        if (!t0) return;
+        const lines = [...document.querySelectorAll(".trace li")].map((li) => ({ at: ms(li.querySelector("time")?.textContent ?? "0:0:0"), text: li.textContent ?? "" }));
+        const base = lines.find((l) => l.text.includes(from))?.at;
+        if (base !== undefined) marks.forEach(([needle], i) => {
+          const hit = lines.find((l) => l.text.includes(needle));
+          if (seen[i] || !hit) return;
+          seen[i] = true;
+          rows[i].classList.add("on");
+          rows[i].querySelector("span")!.textContent = `${((hit.at - base) / 1000).toFixed(1)} s`;
+        });
+        if (!done && [...document.querySelectorAll("h1,h2,h3")].some((h) => /payment failed|booked/i.test(h.textContent ?? ""))) {
+          done = true;
+          show(secs());
+          clock.classList.add("done");
+          status.textContent = "stopped: outcome on screen (includes network and UI time)";
+        }
+        if (done && seen.every(Boolean)) clearInterval(poll);
+      }, 100);
+    }, [title, limit, from, marks] as const);
+  }
+
   // shortHold rewrites the UI's POST /api/orders to ask for a short hold (API minimum is 5 s).
   async shortHold(seconds: number) {
     await this.page.route("**/api/orders", async (route) => {
