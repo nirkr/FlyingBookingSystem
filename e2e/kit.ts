@@ -299,6 +299,15 @@ export class Traveller {
       localStorage.setItem("trace", "on");
       window.dispatchEvent(new Event("local-flag"));
     });
+    await this.expandTrace();
+  }
+
+  // collapseTrace folds the panel to its pill, so it can't cover the page's buttons in a narrow window.
+  async collapseTrace() {
+    await this.page.getByRole("region", { name: "Workflow trace" }).getByRole("button", { name: "Collapse" }).click();
+  }
+
+  async expandTrace() {
     await this.page.getByRole("button", { name: /^Trace · \d+/ }).click();
     await expect(this.traceLines().first()).toBeVisible();
   }

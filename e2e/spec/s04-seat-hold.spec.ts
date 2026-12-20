@@ -22,12 +22,15 @@ test(`S-04 · Seat hold: a seat change restarts it; when it runs out the seat fr
   await alice.step(`Let the countdown run down to ~0:0${CHANGE_AT}`, () =>
     expect.poll(() => alice.holdSecondsLeft(), { timeout: HOLD * 1000 }).toBeLessThanOrEqual(CHANGE_AT));
   await alice.step(`Back to Seats, change ${first} → ${second}`, async () => {
+    // In a half-width window the open trace would cover the Continue button.
+    await alice.collapseTrace();
     await alice.stepperSeats().click();
     await alice.seat(second).click();
   });
   await alice.holdAndContinue();
   await alice.step(`Countdown is back near ${HOLD} s; trace shows a second seat update`, async () => {
     await expect.poll(() => alice.holdSecondsLeft()).toBeGreaterThan(CHANGE_AT);
+    await alice.expandTrace();
     await expect(alice.traceLines().filter({ hasText: "Update UpdateSeats accepted" })).toHaveCount(2);
   });
   await bob.step(`Live: ${first} is free again, ${second} is on hold`, async () => {

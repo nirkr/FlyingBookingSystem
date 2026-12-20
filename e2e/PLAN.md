@@ -55,6 +55,6 @@ S-02 and S-03 skip the booking screens: the kit holds the seat through the API a
 
 In the visible browser a card at the bottom left shows the test, what it checks, and the current step; it moves above the trace panel when they'd overlap. A cursor glides to each click.
 
-Env: `BASE_URL` (`http://localhost:8080`), `SLOWMO` (400), `DEMO_PAUSE_MS` (800), `PW_CHANNEL=chromium`.
+Env: `BASE_URL` (`http://localhost:8080`), `SLOWMO` (0), `DEMO_PAUSE_MS` (800), `PW_CHANNEL=chromium`.
 
 Flakiness: S-07 and the `12345` payments use the real 15% roll. All 3 attempts fail ~0.3% of the time; the tests accept that outcome where it can happen.

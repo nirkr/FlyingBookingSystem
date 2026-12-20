@@ -16,7 +16,8 @@ export default defineConfig({
     channel: process.env.PW_CHANNEL || "chrome",
     headless: !demo,
     viewport: demo ? null : { width: 1280, height: 900 },
-    launchOptions: { slowMo: demo ? Number(process.env.SLOWMO ?? 400) : 0 },
+    // No slowMo by default: it delays every protocol call, so each click lagged ~2 s. Pacing comes from the cursor glide and step pauses.
+    launchOptions: { slowMo: demo ? Number(process.env.SLOWMO ?? 0) : 0 },
     trace: "retain-on-failure",
     screenshot: "on",
   },
