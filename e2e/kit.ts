@@ -418,14 +418,14 @@ function demoCursor() {
   });
 }
 
-async function openTraveller(browser: Browser, title: string, checks: string, name: string, slot: Slot) {
+async function openTraveller(browser: Browser, title: string, checks: string, name: string, slot: Slot, headed: boolean) {
   // E2E_VIDEO_DIR=path records each window to a .webm (any mode).
   const dir = process.env.E2E_VIDEO_DIR;
   const context = await browser.newContext(dir ? { recordVideo: { dir, size: { width: 1280, height: 800 } } } : {});
   if (demo) await context.addInitScript(demoCursor);
   const page = await context.newPage();
   if (demo) glideBeforeActions(page);
-  if (demo) await placeWindow(page, slot);
+  if (demo && headed) await placeWindow(page, slot); // headless windows can't be placed; resizing them clips the page
   await page.goto("/");
   const t = new Traveller(page, name, title, checks);
   await t.banner("Opens the booking app");
@@ -438,7 +438,7 @@ export const test = base.extend<{ open: Open }>({
     const opened: Traveller[] = [];
     await use(async (name, slot = "full") => {
       const checks = info.annotations.find((a) => a.type === "checks")?.description ?? "";
-      const t = await openTraveller(browser, info.title, checks, name, slot);
+      const t = await openTraveller(browser, info.title, checks, name, slot, info.project.use.headless === false);
       opened.push(t);
       return t;
     });
