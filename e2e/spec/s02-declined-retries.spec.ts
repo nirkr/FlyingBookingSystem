@@ -20,6 +20,7 @@ test("S-02 · Payment declined: retried 3 times, then fails", { annotation: { ty
     await expect(alice.outcome("failed")).toBeVisible();
     await expect(alice.page.getByText(/3 attempts/i)).toBeVisible();
   });
+  await alice.seatsReleased();
   await alice.step(`Exactly 3 attempts; order PAYMENT_FAILED; ${seat} AVAILABLE`, async () => {
     const running = (await lines.allInnerTexts()).filter((t) => /ValidatePaymentCode attempt \d+ running/.test(t));
     expect(running.map((t) => t.match(/attempt (\d+)/)![1])).toEqual(["1", "2", "3"]);

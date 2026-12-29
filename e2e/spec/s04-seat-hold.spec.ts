@@ -47,6 +47,7 @@ test(`S-04 · Seat hold: a seat change restarts it; when it runs out the seat fr
     await expect(alice.outcome("expired")).toBeVisible({ timeout: HOLD * 1000 });
     await expect(alice.traceLines().filter({ hasText: "Hold timer fired" }).first()).toBeVisible();
   });
+  await alice.seatsReleased();
   await bob.step(`${second} frees up live, no reload`, () => expect(bob.seat(second)).toBeEnabled());
   expect(await seatStatus(request, flight.id, second)).toBe("AVAILABLE");
   await alice.step("Too late: paying the expired order → 410", async () => {

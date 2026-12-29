@@ -49,7 +49,7 @@ header.band{background:var(--card);border-top:0;border-bottom:1px solid var(--li
 .ideas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
 .ideas div{border-left:3px solid var(--accent);padding:2px 0 2px 14px;font-size:14px;color:var(--soft)}
 .ideas b{display:block;color:var(--ink);font-weight:650;margin-bottom:2px}
-.toc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:26px}
+.toc{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:26px}
 .toc a{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);transition:border-color .15s,transform .15s}
 .toc a:hover,.toc a:focus-visible{border-color:var(--accent);transform:translateY(-2px)}
 .toc i{grid-row:span 2;font-style:normal;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;font-size:14px}
@@ -166,6 +166,15 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
 .matrix tbody th small{display:block;font-weight:400;color:var(--soft);font-size:12px}
 .matrix.slim{min-width:0}
 .matrix.one th,.matrix.one td{white-space:nowrap}
+.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px;margin-top:10px}
+.qq{background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:0 16px}
+.qq summary{cursor:pointer;list-style:none;padding:12px 0;font-weight:650;font-size:14.5px;display:flex;justify-content:space-between;gap:12px}
+.qq summary::-webkit-details-marker{display:none}
+.qq summary::after{content:'+';color:var(--accent);font-weight:700}
+.qq[open] summary::after{content:'\2212'}
+.qq p{margin:0 0 10px;font-size:14px;color:var(--ink)}
+.qq p.ch{color:var(--soft);font-size:13px;border-top:1px solid var(--line);padding-top:8px;margin-bottom:12px}
+@media (max-width:800px){.qgrid{grid-template-columns:1fr}}
 .matrix .alt{background:var(--wash);color:var(--soft);border-left:1px solid var(--line2)}
 .matrix td.m{font-family:var(--mono);font-size:12.5px}
 .matrix td.v{font-weight:600;white-space:nowrap}
@@ -278,6 +287,7 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    <a href="#arch"><i>3</i><b>Architecture</b><span>Workflows, HTTP, deploy</span></a>
    <a href="#timers"><i>4</i><b>Timers and waits</b><span>Seat hold and payment</span></a>
    <a href="#tests"><i>5</i><b>Testing</b><span>Four layers, spec rules</span></a>
+   <a href="#qa"><i>6</i><b>Questions</b><span>Scale, what-if, additions</span></a>
   </nav>
  </div>
 </header>
@@ -477,6 +487,20 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
     <tr><th>Timer <small>15-min hold, flight sweep</small></th><td>“Set for 15 min”, and later “went off”</td><td>Not waited again: “went off” is read back. Temporal fires timers even with no worker up</td></tr>
    </tbody>
   </table></div>
+  <h4>One order's history, by user action</h4>
+  <p class="muted">An event is Temporal's record of a step, not a domain event. Each workflow has its own history; see it at <code>localhost:8233</code>.</p>
+  <div class="scroll narrow"><table class="matrix slim">
+   <thead><tr><th>User action</th><th>Events in <code>order-&lt;id&gt;</code></th></tr></thead>
+   <tbody>
+    <tr><th>Starts an order <small>POST /api/orders</small></th><td>WorkflowExecutionStarted, TimerStarted (15 min)</td></tr>
+    <tr><th>Holds seats <small>PUT …/seats</small></th><td>UpdateAccepted, FlightReplaceHold activity, TimerCanceled + TimerStarted (reset), UpdateCompleted</td></tr>
+    <tr><th>Pays <small>POST …/pay</small></th><td>UpdateAccepted, TimerCanceled, then an activity per step: pin hold, ValidatePaymentCode (≤3 attempts), ChargeUser, FlightConfirmSeats, SendConfirmation; WorkflowExecutionCompleted</td></tr>
+    <tr><th>Starts over <small>Cancel</small></th><td>UpdateAccepted, FlightReleaseSeats activity, WorkflowExecutionCompleted</td></tr>
+    <tr><th>Does nothing for 15 min</th><td>TimerFired, FlightReleaseSeats activity, WorkflowExecutionCompleted (EXPIRED)</td></tr>
+    <tr><th>Clicks a seat, reads status, bad code, second Pay</th><td>Nothing: browser state, Queries and rejected Updates write no event</td></tr>
+   </tbody>
+  </table></div>
+  <p class="muted">Between steps: WorkflowTask Scheduled/Started/Completed, one per time the worker ran the code. The flight has its own history: an Update pair per ReplaceHold, ConfirmSeats, ReleaseSeats, plus sweep timers.</p>
   <h4>What survives a restart</h4>
   <div class="scroll narrow"><table class="matrix slim" id="matrix"></table></div>
 
@@ -633,6 +657,45 @@ pre{margin:0;background:var(--card);border:1px solid var(--line);border-radius:1
    </tbody>
   </table></div>
   <p class="muted" style="margin-top:12px">Not in the browser: double Pay and a worker outage. Workflow tests reject a second Pay while paying, and replay recorded histories.</p>
+ </div>
+</section>
+
+<section class="band sea" id="qa">
+ <div class="wrap">
+  <h2><span class="no">6</span>Questions to expect</h2>
+  <p class="muted">Scale, failure and “what if we add…” questions. Open one for the answer and what would change.</p>
+  <h3>6.1 Scale</h3>
+  <div class="qgrid">
+   <details class="qq"><summary>How do you scale it?</summary><p>Web, server and worker hold no state, so each scales by adding replicas behind a load balancer. All state is in Temporal, which scales on its own: Temporal Cloud or a self-hosted cluster.</p><p class="ch"><b>Change:</b> <code>--scale worker=N</code>; a load balancer in front of the server</p></details>
+   <details class="qq"><summary>When do you add workers?</summary><p>When tasks start waiting: task-queue backlog or schedule-to-start latency. Not CPU: our workers mostly wait on the gateway, so CPU looks idle while orders queue up.</p><p class="ch"><b>Change:</b> KEDA with its Temporal scaler</p></details>
+   <details class="qq"><summary>What about one very hot flight?</summary><p>Its Updates run one at a time, so one flight handles tens of seat changes per second. That is the ceiling by design: it is what prevents double booking. Past it, split the seat map by cabin or row block, one workflow each.</p><p class="ch"><b>Change:</b> One FlightWorkflow per block</p></details>
+   <details class="qq"><summary>10k clicks on the same seat?</summary><p>The flight takes them in order. The first wins; every other one is rejected by the validator before the handler runs, so nothing is written. The cost is only the Update calls.</p><p class="ch"><b>Change:</b> Rate-limit at the API if it matters</p></details>
+   <details class="qq"><summary>100k people watching one flight?</summary><p>Today each open stream queries Temporal every 500 ms: 100k streams = 200k queries/s. Fix: one poller per flight in the server, fanned out to every stream on that flight.</p><p class="ch"><b>Change:</b> Shared poller per flight, or a read model</p></details>
+   <details class="qq"><summary>A flight's history keeps growing?</summary><p>FlightWorkflow lives for months, so it calls ContinueAsNew when Temporal suggests it: a fresh history that starts from the current seat map.</p><p class="ch"><b>Change:</b> Already in place</p></details>
+  </div>
+  <h3>6.2 What if…</h3>
+  <div class="qgrid">
+   <details class="qq"><summary>The Temporal server is down?</summary><p>Every API call fails fast (503); nothing is lost, because all state is in its database. When it is back, overdue timers fire and orders continue.</p><p class="ch"><b>Change:</b> Production: a replicated cluster or Temporal Cloud</p></details>
+   <details class="qq"><summary>All workers are down?</summary><p>Tasks wait in the queue and state stays in the history. Seat safety holds: an expired hold already counts as free when another order asks. Workers pick up where the history ends.</p><p class="ch"><b>Change:</b> Alert on queue backlog</p></details>
+   <details class="qq"><summary>A worker dies mid-payment?</summary><p>The attempt times out at 3 s and is retried on another worker inside the 10 s budget. Steps already done are read back from the history, and ChargeUser is keyed by order ID, so no double charge.</p><p class="ch"><b>Change:</b> Nothing extra</p></details>
+   <details class="qq"><summary>The gateway is down for an hour?</summary><p>Each payment fails after its 10 s budget: PAYMENT_FAILED, seats released, nothing charged. Users get a clear message and can retry.</p><p class="ch"><b>Change:</b> Circuit breaker and a status banner</p></details>
+   <details class="qq"><summary>The server → Temporal call times out?</summary><p>The client may retry. A repeated UpdateSeats is the same swap, and a repeated Pay is rejected with 409, so a retry is safe. The clean fix is an explicit Update ID, which Temporal deduplicates.</p><p class="ch"><b>Change:</b> Set UpdateID per request</p></details>
+   <details class="qq"><summary>temporal.db is lost?</summary><p>All orders and seat maps are gone: SQLite on one volume is a dev setup. In production Temporal's persistence is a replicated database.</p><p class="ch"><b>Change:</b> Postgres or Cassandra, replicated, or Temporal Cloud</p></details>
+   <details class="qq"><summary>You deploy new workflow code while orders run?</summary><p>Running orders replay their old history with the new code, so a changed step order would break them. Replay tests in CI catch that; real changes go behind GetVersion.</p><p class="ch"><b>Change:</b> GetVersion or worker versioning</p></details>
+   <details class="qq"><summary>An order is terminated while paying?</summary><p>Its hold is pinned with no deadline, so the flight's sweep never frees it; an operator must. Trade-off chosen: never lose a paying customer's seat.</p><p class="ch"><b>Change:</b> A long deadline on the pin, plus an alert</p></details>
+  </div>
+  <h3>6.3 Additions they may ask for</h3>
+  <div class="qgrid">
+   <details class="qq"><summary>Refund or cancel after payment</summary><p>Keep the order open until departure instead of completing it. A Cancel Update in CONFIRMED runs RefundUser (keyed by order ID), then ReleaseSeats on the booked seats.</p><p class="ch"><b>Change:</b> New Update + compensation activity</p></details>
+   <details class="qq"><summary>Multi-leg trip</summary><p>The order holds seats on every flight, pins all of them before charging, and on any failure releases the ones it already holds: a saga.</p><p class="ch"><b>Change:</b> Order talks to N FlightWorkflows</p></details>
+   <details class="qq"><summary>Waitlist for a full flight</summary><p>The flight keeps a queue of waiting orders. When a seat frees, it offers it to the first one, which gets its own short timer to accept.</p><p class="ch"><b>Change:</b> Queue in FlightWorkflow + an offer Update</p></details>
+   <details class="qq"><summary>A real gateway with webhooks</summary><p>ChargeUser starts the payment and returns. The workflow waits for a Signal sent by the webhook handler, with a timeout. The idempotency key stays the order ID.</p><p class="ch"><b>Change:</b> Webhook endpoint → Signal</p></details>
+   <details class="qq"><summary>Email or SMS confirmation</summary><p>Only the body of SendConfirmation changes: call the provider. Temporal retries it, and a failure never undoes the booking.</p><p class="ch"><b>Change:</b> Activity body only</p></details>
+   <details class="qq"><summary>Seat classes and prices</summary><p>Each seat carries a class and price in the seat map; the order total stays a pure function of the seats held.</p><p class="ch"><b>Change:</b> Seat map + pricing rule</p></details>
+   <details class="qq"><summary>“Give me 5 more minutes”</summary><p>An ExtendHold Update with a cap (e.g. once, +5 min). Same path as a seat change resetting the clock, plus the flight's deadline.</p><p class="ch"><b>Change:</b> One Update + validator</p></details>
+   <details class="qq"><summary>Users and per-user limits</summary><p>The server checks the token and puts userId in the order. Limits (max seats, open orders) go in the validators.</p><p class="ch"><b>Change:</b> Auth middleware + validator rules</p></details>
+   <details class="qq"><summary>Search and reports over orders</summary><p>Ops: Temporal search attributes (status, flight). Product queries: project order events to a read model.</p><p class="ch"><b>Change:</b> Visibility, or a Postgres projection</p></details>
+  </div>
  </div>
 </section>
 

@@ -52,6 +52,8 @@ export async function orderState(request: APIRequestContext, orderId: string) {
 // Traveller drives one browser window through the booking UI, by role, visible text and seat titles.
 export class Traveller {
   orderId: string | null = null;
+  // split: a half-screen demo window, zoomed out so the whole seat map fits.
+  split = false;
   private steps = 0;
 
   // title and checks come from the test: its name and its "checks" annotation (short lines, one per bullet).
@@ -214,6 +216,7 @@ export class Traveller {
       await select.click();
     });
     await expect(this.seat("1A")).toBeVisible();
+    if (this.split) await this.page.locator(".seatmap").evaluate((el) => el.scrollIntoView({ block: "end" }));
   }
 
   seat(id: string) {
@@ -304,6 +307,19 @@ export class Traveller {
   async expandTrace() {
     await this.page.getByRole("button", { name: /^Trace · \d+/ }).click();
     await expect(this.traceLines().first()).toBeVisible();
+  }
+
+  // seatsReleased points at the trace line where the failed order frees its seats on the flight.
+  async seatsReleased() {
+    await this.step("Trace: seats released on the flight (FlightReleaseSeats)", async () => {
+      if (await this.page.getByRole("button", { name: /^Trace · \d+/ }).isVisible()) await this.expandTrace();
+      const line = this.traceLines().filter({ hasText: "FlightReleaseSeats succeeded" });
+      await expect(line).toHaveCount(1);
+      if (demo) {
+        await glideTo(line);
+        await this.page.waitForTimeout(1500);
+      }
+    });
   }
 
   traceLines() {
@@ -425,9 +441,12 @@ async function openTraveller(browser: Browser, title: string, checks: string, na
   if (demo) await context.addInitScript(demoCursor);
   const page = await context.newPage();
   if (demo) glideBeforeActions(page);
+  const split = demo && headed && slot !== "full";
   if (demo && headed) await placeWindow(page, slot); // headless windows can't be placed; resizing them clips the page
+  if (split) await context.addInitScript(() => addEventListener("DOMContentLoaded", () => { document.documentElement.style.zoom = "0.8"; }));
   await page.goto("/");
   const t = new Traveller(page, name, title, checks);
+  t.split = split;
   await t.banner("Opens the booking app");
   return t;
 }

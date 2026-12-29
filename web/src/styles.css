@@ -231,7 +231,7 @@ button.danger:not(:disabled):hover { background: #a82632; }
 /* lab */
 .toplink { color: #cfe9e4; text-decoration: none; font-size: 14px; font-weight: 600; margin-left: auto; white-space: nowrap; }
 .toplink:hover { color: #fff; }
-.lab-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
+.lab-head { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
 .lab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-items: start; }
 .lab-card { gap: 10px; padding: 18px; border-top: 4px solid var(--line); }
 .lab-card.running { border-top-color: var(--warn); }
@@ -251,12 +251,11 @@ button.danger:not(:disabled):hover { background: #a82632; }
 .log a { color: inherit; }
 .steps { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .lab-head button { white-space: nowrap; }
-.lab-runner { gap: 10px; padding: 18px; border-top: 4px solid var(--line); }
-.lab-runner.running { border-top-color: var(--warn); }
-.lab-runner.pass { border-top-color: var(--brand); }
-.lab-runner.fail { border-top-color: var(--bad); }
 .runner-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip-btn { min-width: 56px; padding: 4px 10px; font: 600 13px ui-monospace, "SF Mono", Menlo, monospace; }
+.test-id { font: 600 12px ui-monospace, Menlo, monospace; color: var(--brand); margin-right: 8px; }
+.lab-group { margin-top: 8px; }
+.lab-card-foot { display: flex; align-items: center; gap: 12px; }
+.lab-head .runner-row { flex-wrap: nowrap; }
 .runner-log { margin: 0; white-space: pre-wrap; max-height: 240px; overflow: auto; }
 
 @media (max-width: 560px) {
@@ -286,3 +285,4 @@ button.danger:not(:disabled):hover { background: #a82632; }
 .trace li.wait { color: #f5cf73; }
 .trace-error { margin: 8px 14px; color: #ff9b8f; }
 .trace-toggle { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }
+.trace-toggle input { width: auto; }

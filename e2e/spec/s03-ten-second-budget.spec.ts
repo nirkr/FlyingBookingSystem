@@ -42,6 +42,7 @@ test("S-03 · Payment timeout: gives up after 10 seconds in total", { annotation
   await alice.step(`Payment failed ${took.toFixed(1)} s after Pay (budget 10 s)`);
   expect(took).toBeGreaterThan(9);
   expect(took).toBeLessThan(12);
+  await alice.seatsReleased();
 
   await alice.step("Server clock: attempts start ~3.5 s apart (3 s cut + 0.5 s backoff), 10 s in total", async () => {
     const entries = await alice.traceEntries();
