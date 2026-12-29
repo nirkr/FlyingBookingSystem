@@ -25,6 +25,7 @@ test(`S-04 · Seat hold: a seat change restarts it; when it runs out the seat fr
     // In a half-width window the open trace would cover the Continue button.
     await alice.collapseTrace();
     await alice.stepperSeats().click();
+    await alice.fitSeatStep();
     await alice.seat(second).click();
   });
   await alice.holdAndContinue();

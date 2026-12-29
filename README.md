@@ -72,7 +72,7 @@ E2E tests, one per spec requirement: browser tests first, API-only tests last. H
 | S-05 | Seat inventory | Bob picks a seat, Alice holds it first; Bob is told live it was just taken; Alice starts over, the seat frees live, Bob holds it |
 | S-06 | 5-digit code (API) | 9 bad codes get 400 and never reach the gateway; `12345` goes through |
 | S-07 | 15% failure rate (API) | 10 payments; prints the observed decline rate (expect ~1–2 declines) |
-| S-08 | Seat inventory under load (API) | 12 parallel orders on one seat → one wins; overlapping seat pairs → all or nothing |
+| S-08 | Seat inventory under contention (API) | 50 parallel orders on one seat → one wins; overlapping seat pairs → all or nothing |
 
 With the stack up (`docker compose up -d`):
 

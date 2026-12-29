@@ -4,7 +4,7 @@ import { seatsTogether, seededFlight } from "./helpers";
 import { seedFlights } from "../seed.mts";
 
 // Also proves the real-time status rule: live countdown, PAYING, final status over SSE, no reload.
-test("S-01 · Happy path: family of 3 books seats together, status updates live", { annotation: { type: "checks", description: "3 seats side by side, total 3 × fare\nCountdown ticks live\nPay → Processing payment\nBooked via live updates, no reload\nPaid order: a second Pay or a cancel gets 409" } }, async ({ open, request }) => {
+test("S-01 · Happy path: family of 3 books seats together, status updates live", { annotation: { type: "checks", description: "3 seats side by side, total 3 × fare\nCountdown ticks live\nPay → Processing payment\nBooked via live updates, no reload\nAlready paid: a second Pay or a cancel is refused (409)" } }, async ({ open, request }) => {
   const flight = await seededFlight(request);
   await test.step("Flight is partly booked by other travellers (seed, idempotent)", async () => { await seedFlights([flight]); });
   const seats = await seatsTogether(request, flight.id, 3);
@@ -46,7 +46,7 @@ test("S-01 · Happy path: family of 3 books seats together, status updates live"
     expect(await mom.page.evaluate(() => (window as unknown as { noReload?: boolean }).noReload)).toBe(true);
     expect(streams.some((u) => u.includes(`/api/orders/${mom.orderId}/events`))).toBe(true);
   });
-  await mom.step("Paid order is final: a second Pay or a cancel gets 409", async () => {
+  await mom.step("Already paid: a second Pay or a cancel is refused (409)", async () => {
     expect((await pay(request, mom.orderId!, "12345")).status()).toBe(409);
     expect((await request.post(`/api/orders/${mom.orderId}/cancel`)).status()).toBe(409);
     expect((await orderState(request, mom.orderId!)).status).toBe("CONFIRMED");

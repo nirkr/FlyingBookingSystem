@@ -52,12 +52,12 @@ export async function orderState(request: APIRequestContext, orderId: string) {
 // Traveller drives one browser window through the booking UI, by role, visible text and seat titles.
 export class Traveller {
   orderId: string | null = null;
-  // split: a half-screen demo window, zoomed out so the whole seat map fits.
+  // split: a half-screen demo window; the seat step is zoomed to fit it (fitSeatStep).
   split = false;
   private steps = 0;
 
-  // title and checks come from the test: its name and its "checks" annotation (short lines, one per bullet).
-  constructor(readonly page: Page, readonly name: string, private readonly title: string, private readonly checks = "") {
+  // title is the test's name; the banner shows only its short head ("S-04 · Seat hold").
+  constructor(readonly page: Page, readonly name: string, private readonly title: string) {
     page.on("response", async (res) => {
       if (res.request().method() === "POST" && res.url().endsWith("/api/orders") && res.ok()) this.track((await res.json()).orderId);
     });
@@ -77,10 +77,10 @@ export class Traveller {
     });
   }
 
-  // banner: a small card at the bottom left with the test, what it checks, and the action now running.
+  // banner: a small card at the bottom left with the test and the action now running; narrower in a half-screen window so it clears the seat map.
   async banner(text: string) {
     const who = `${this.name} · step ${++this.steps}`;
-    await this.page.evaluate(([head, goal, who, text]) => {
+    await this.page.evaluate(([head, who, text]) => {
       // A closed shadow root keeps the banner out of Playwright's text and role queries.
       const w = window as unknown as { __e2eBanner?: ShadowRoot };
       if (!w.__e2eBanner) {
@@ -97,21 +97,18 @@ export class Traveller {
       }
       const root = w.__e2eBanner;
       if (!root.childElementCount) root.innerHTML = `<style>
-        .c{width:min(380px,calc(100vw - 24px));background:rgba(15,23,42,.93);color:#fff;font:13px/1.4 system-ui,sans-serif;padding:10px 13px;border-radius:9px;box-shadow:0 4px 16px rgba(0,0,0,.3);border-left:4px solid #f59e0b;animation:up .35s ease-out}
-        .h{font-weight:700}.g{opacity:.78;margin:4px 0 0;padding-left:16px}.g:empty{display:none}.g li{margin:1px 0}
+        .c{max-width:min(380px,calc(100vw - 24px),calc(50vw - 75px));background:rgba(15,23,42,.93);color:#fff;font:13px/1.4 system-ui,sans-serif;padding:10px 13px;border-radius:9px;box-shadow:0 4px 16px rgba(0,0,0,.3);border-left:4px solid #f59e0b;animation:up .35s ease-out}
+        .h{font-weight:700;opacity:.8;font-size:12px}
         .n{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.15)}
         .w{color:#fbbf24;font-size:12px;font-weight:600}.a{font-weight:600;font-size:14px;animation:in .35s ease-out}
         @keyframes up{from{opacity:0;transform:translateY(10px)}}@keyframes in{from{opacity:0;transform:translateX(-8px)}}
-        </style><div class="c"><div class="h"></div><ul class="g"></ul><div class="n"><div class="w"></div><div class="a"></div></div></div>`;
+        </style><div class="c"><div class="h"></div><div class="n"><div class="w"></div><div class="a"></div></div></div>`;
       const set = (c: string, t: string) => { root.querySelector(`.${c}`)!.textContent = t; };
       set("h", head); set("w", who);
-      // checks: one line per bullet.
-      const g = root.querySelector(".g")!;
-      g.replaceChildren(...goal.split("\n").filter(Boolean).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
       // Replace the action node so its slide-in plays on every step.
       const a = root.querySelector(".a")!, fresh = a.cloneNode() as HTMLElement;
       fresh.textContent = text; a.replaceWith(fresh);
-    }, [this.title, this.checks, who, text] as const);
+    }, [this.title.split(":")[0], who, text] as const);
   }
 
   // stopwatch: a top-left clock from the Pay click to the outcome; rows stamp trace lines in server time since `from`.
@@ -216,7 +213,22 @@ export class Traveller {
       await select.click();
     });
     await expect(this.seat("1A")).toBeVisible();
-    if (this.split) await this.page.locator(".seatmap").evaluate((el) => el.scrollIntoView({ block: "end" }));
+    await this.fitSeatStep();
+  }
+
+  // fitSeatStep zooms the app (#root, not the demo overlay, so the cursor stays aligned) until the whole seat step fits the window, then scrolls to it.
+  async fitSeatStep() {
+    if (!this.split) return;
+    await this.page.locator(".seatmap").evaluate((map) => {
+      const root = document.getElementById("root")!;
+      const card = map.closest(".card")!;
+      // Zoom changes the layout width too, so converge in a few passes; 80 px spare for notices like "was just taken".
+      for (let i = 0; i < 3; i++) {
+        const zoom = Number(root.style.zoom || 1);
+        root.style.zoom = String(Math.min(1, (zoom * (innerHeight - 80)) / card.getBoundingClientRect().height));
+      }
+      scrollBy(0, card.getBoundingClientRect().top - 8);
+    });
   }
 
   seat(id: string) {
@@ -434,18 +446,17 @@ function demoCursor() {
   });
 }
 
-async function openTraveller(browser: Browser, title: string, checks: string, name: string, slot: Slot, headed: boolean) {
+async function openTraveller(browser: Browser, title: string, name: string, slot: Slot, headed: boolean) {
   // E2E_VIDEO_DIR=path records each window to a .webm (any mode).
   const dir = process.env.E2E_VIDEO_DIR;
   const context = await browser.newContext(dir ? { recordVideo: { dir, size: { width: 1280, height: 800 } } } : {});
   if (demo) await context.addInitScript(demoCursor);
   const page = await context.newPage();
   if (demo) glideBeforeActions(page);
-  const split = demo && headed && slot !== "full";
+  const split = demo && slot !== "full";
   if (demo && headed) await placeWindow(page, slot); // headless windows can't be placed; resizing them clips the page
-  if (split) await context.addInitScript(() => addEventListener("DOMContentLoaded", () => { document.documentElement.style.zoom = "0.8"; }));
   await page.goto("/");
-  const t = new Traveller(page, name, title, checks);
+  const t = new Traveller(page, name, title);
   t.split = split;
   await t.banner("Opens the booking app");
   return t;
@@ -456,8 +467,7 @@ export const test = base.extend<{ open: Open }>({
   open: async ({ browser }, use, info) => {
     const opened: Traveller[] = [];
     await use(async (name, slot = "full") => {
-      const checks = info.annotations.find((a) => a.type === "checks")?.description ?? "";
-      const t = await openTraveller(browser, info.title, checks, name, slot, info.project.use.headless === false);
+      const t = await openTraveller(browser, info.title, name, slot, info.project.use.headless === false);
       opened.push(t);
       return t;
     });

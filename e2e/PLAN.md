@@ -22,7 +22,7 @@ Browser tests first, API-only tests last (S-06…S-08, no browser). Browser test
 | S-05 | Seat inventory | Browser: Bob picks a seat; Alice holds it first, then starts over | Bob sees "just taken" live and can't hold it; after Start over (`CANCELLED`) the seat frees live, his pick comes back, he holds it |
 | S-06 | 5-digit code | API: 9 bad codes (4/6 digits, letter, empty, spaces, sign, full-width, number), then `12345` | Each 400, order still `SEATS_HELD`; only `12345` reaches `ValidatePaymentCode` |
 | S-07 | 15% failure rate | API: 10 orders, pay `12345`, attempts read from each trace | Each order `CONFIRMED` or `PAYMENT_FAILED` to match its trace; observed rate printed. Fails only above 50%: with 10 orders, 0 declines is normal (~20% of runs). The exact threshold is unit tested |
-| S-08 | Seat inventory under load | API: 12 orders race one seat; 9 orders race overlapping pairs | One 200, 11 × 409; pairs all or nothing |
+| S-08 | Seat inventory under contention | API: 50 orders race one seat; 9 orders race overlapping pairs | One 200, 49 × 409; pairs all or nothing |
 
 Not in the browser: double Pay and a worker outage. The workflow tests cover a second Pay (rejected while paying) and replay of recorded histories; the design doc's restart table covers outages.
 

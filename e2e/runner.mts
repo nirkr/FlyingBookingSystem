@@ -12,13 +12,19 @@ const TESTS = ["S-01", "S-02", "S-03", "S-04", "S-05", "S-06", "S-07", "S-08"];
 const LOG_LINES = 14;
 
 interface Run { target: string; startedAt: string; exitCode: number | null; log: string[] }
-interface Status { busy: boolean; run: Run | null; groups: string[]; tests: string[] }
+interface Result { ok: boolean; seconds: number }
+interface Status { busy: boolean; run: Run | null; groups: string[]; tests: string[]; results: Record<string, Result> }
+// One list-reporter result line: "✓  1 spec/… › S-05 · … (18.5s)", "✘ … (1.1m)".
+const RESULT = /^\s*([✓✘])\s+\d+\s.*›\s(S-\d\d) ·.*\((\d+(?:\.\d+)?)(ms|s|m)\)\s*$/;
+const SECONDS: Record<string, number> = { ms: 0.001, s: 1, m: 60 };
 
 let run: Run | null = null;
+// results keeps each test's latest outcome across runs, so every card can show its own.
+const results: Record<string, Result> = {};
 let child: ChildProcess | null = null;
 const listeners = new Set<ServerResponse>();
 
-const status = (): Status => ({ busy: child !== null, run, groups: Object.keys(GROUPS), tests: TESTS });
+const status = (): Status => ({ busy: child !== null, run, groups: Object.keys(GROUPS), tests: TESTS, results });
 const broadcast = () => { for (const res of listeners) res.write(`event: update\ndata: ${JSON.stringify(status())}\n\n`); };
 
 // playwrightArgs maps an allowlisted target to Playwright arguments; anything else is refused.
@@ -30,6 +36,7 @@ function playwrightArgs(target: string): string[] | null {
 
 function start(target: string, args: string[]) {
   run = { target, startedAt: new Date().toISOString(), exitCode: null, log: [] };
+  for (const t of target === "all" ? TESTS : [target]) delete results[t];
   child = spawn("npx", ["playwright", "test", ...args, "--reporter=list", "--output=test-results-runner"], {
     cwd: import.meta.dirname,
     env: { ...process.env, DEMO: "1", FORCE_COLOR: "0" },
@@ -37,6 +44,9 @@ function start(target: string, args: string[]) {
   const onData = (chunk: Buffer) => {
     const lines = chunk.toString().replace(/\x1b\[[0-9;]*m/g, "").split("\n").map((l) => l.trimEnd()).filter(Boolean);
     run!.log = [...run!.log, ...lines].slice(-LOG_LINES);
+    for (const m of lines.map((l) => l.match(RESULT)).filter((m) => m !== null)) {
+      results[m[2]] = { ok: m[1] === "✓", seconds: Number(m[3]) * SECONDS[m[4]] };
+    }
     broadcast();
   };
   child.stdout!.on("data", onData);
